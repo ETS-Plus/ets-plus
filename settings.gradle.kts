@@ -15,3 +15,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "ets-private"
 include(":app")
+
+include(":shared")

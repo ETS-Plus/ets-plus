@@ -71,5 +71,4 @@ enum class NavDestination(
     }
 }
 
-const val PAGE_ETS = "ets/page"
 const val PAGE_TRANSIT = "transit/page"

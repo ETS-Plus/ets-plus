@@ -1,35 +1,9 @@
 package app.etsprivate.demo
 
 import android.content.Context
-import app.etsprivate.ets.SignetsActivityOccurrence
-import app.etsprivate.ets.SignetsCourse
-import app.etsprivate.ets.SignetsCourseHoraire
-import app.etsprivate.ets.SignetsCourseSummary
-import app.etsprivate.ets.SignetsProfile
-import app.etsprivate.ets.SignetsProgram
-import app.etsprivate.ets.SignetsScheduleActivity
-import app.etsprivate.ets.SignetsSession
-import app.etsprivate.mail.MailBody
-import app.etsprivate.mail.MailFolderInfo
-import app.etsprivate.mail.MailMessage
 
-interface DemoSource {
-    val email: String
-
+interface DemoSource : DemoAnswers {
     fun seed(context: Context)
-
-    fun sessions(): List<SignetsSession>
-    fun profile(): SignetsProfile
-    fun courses(): List<SignetsCourse>
-    fun programs(): List<SignetsProgram>
-    fun schedule(): List<SignetsScheduleActivity>
-    fun activities(startDate: String, endDate: String): List<SignetsActivityOccurrence>
-    fun summary(acronym: String): SignetsCourseSummary?
-    fun horaire(prefix: String): List<SignetsCourseHoraire>
-
-    fun folders(): List<MailFolderInfo>
-    fun messages(folder: String): List<MailMessage>
-    fun body(uid: Long): MailBody
 }
 
 object Demo {
@@ -37,7 +11,17 @@ object Demo {
     private const val KEY_ON = "on"
     private const val KEY_SHARES_BEFORE = "shares_before"
 
+    init {
+        DemoState.stop = { stop(it) }
+        DemoState.start = { start(it) }
+        DemoState.available = available
+    }
+
     @Volatile private var on = false
+        set(value) {
+            field = value
+            DemoState.answers = if (value) data else null
+        }
 
     private val data: DemoSource? by lazy {
         if (!app.etsprivate.BuildConfig.STORE_BUILD) return@lazy null

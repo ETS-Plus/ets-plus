@@ -1,0 +1,94 @@
+package app.etsprivate.ets
+
+import app.etsprivate.platform.PlatformContext as Context
+import app.etsprivate.platform.prefs
+import app.etsprivate.platform.edit
+import androidx.compose.runtime.mutableIntStateOf
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import app.etsprivate.platform.httpClient
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.statement.readRawBytes
+import kotlinx.coroutines.IO
+import app.etsprivate.json.JSONArray
+import app.etsprivate.json.JSONObject
+
+object FinalExams {
+    private const val PAGE = "https://www.etsmtl.ca/etudier-a-lets/horaire-des-examens-finaux"
+    private const val PREFS = "final_exams"
+    private const val KEY = "json"
+
+    private val revisionState = mutableIntStateOf(0)
+
+    val revision: Int get() = revisionState.intValue
+
+    suspend fun refresh(context: Context): Boolean = withContext(Dispatchers.IO) {
+        val page = get(PAGE)?.decodeToString() ?: return@withContext false
+        val href = Regex("href=\"([^\"]*horaire-?examen[^\"]*\\.pdf[^\"]*)\"", RegexOption.IGNORE_CASE).find(page)
+            ?.groupValues?.get(1)?.replace("&amp;", "&")
+
+            ?: return@withContext true
+        val url = if (href.startsWith("http")) href else "https://www.etsmtl.ca" + (if (href.startsWith("/")) "" else "/") + href
+        val stored = load(context)
+        if (stored?.url == url) return@withContext true
+        val pdf = get(url) ?: return@withContext false
+
+        val schedule = ExamSchedulePdf.parse(pdf) ?: return@withContext true
+        save(context, Stored(url, schedule))
+        revisionState.intValue++
+        true
+    }
+
+    fun sittings(context: Context, session: String, acronym: String): List<ExamSchedulePdf.Exam> {
+        revisionState.intValue
+        val schedule = load(context)?.schedule?.takeIf { it.session == session } ?: return emptyList()
+        return schedule.exams.filter { it.acronym.equals(acronym, ignoreCase = true) }
+            .sortedWith(compareBy({ it.date }, { it.start }))
+    }
+
+    fun dateOf(context: Context, session: String, acronym: String, title: String): String? =
+        if (isFinalExam(title)) sittings(context, session, acronym).firstOrNull()?.date else null
+
+    fun isFinalExam(title: String): Boolean {
+        val plain = app.etsprivate.platform.plainText(title).trim()
+        return "final" in plain && ("exam" in plain || plain == "final")
+    }
+
+    private suspend fun get(url: String): ByteArray? = runCatching {
+        val response = httpClient.get(url) { header("User-Agent", "ETS+ (${app.etsprivate.platform.platformName})") }
+        if (response.status.value in 200..299) response.readRawBytes() else null
+    }.getOrNull()
+
+    private class Stored(val url: String, val schedule: ExamSchedulePdf.Schedule)
+
+    @kotlin.concurrent.Volatile private var cached: Stored? = null
+
+    private fun load(context: Context): Stored? {
+        cached?.let { return it }
+        val raw = context.prefs(PREFS).getString(KEY, null) ?: return null
+        val root = runCatching { JSONObject(raw) }.getOrNull() ?: return null
+        val exams = root.optJSONArray("exams") ?: return null
+        val list = (0 until exams.length()).mapNotNull { exams.optJSONObject(it) }.map {
+            ExamSchedulePdf.Exam(it.optString("acronym"), it.optString("date"), it.optString("start"), it.optString("end"))
+        }
+        return Stored(
+            root.optString("url"),
+            ExamSchedulePdf.Schedule(root.optString("session"), root.optBoolean("final"), list),
+        ).also { cached = it }
+    }
+
+    private fun save(context: Context, stored: Stored) {
+        val exams = JSONArray()
+        stored.schedule.exams.forEach {
+            exams.put(JSONObject().put("acronym", it.acronym).put("date", it.date).put("start", it.start).put("end", it.end))
+        }
+        val root = JSONObject()
+            .put("url", stored.url)
+            .put("session", stored.schedule.session)
+            .put("final", stored.schedule.final)
+            .put("exams", exams)
+        context.prefs(PREFS).edit().putString(KEY, root.toString()).apply()
+        cached = stored
+    }
+}

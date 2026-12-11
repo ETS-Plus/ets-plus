@@ -157,6 +157,8 @@
     <string name="about_credit_ets_mobile">L\'application officielle de l\'ÉTS. Ses appels, ses champs et sa façon de déterminer la session en cours viennent de son code source.</string>
     <string name="about_credit_androidx">Le langage et les outils d\'interface dans lesquels l\'application est écrite</string>
     <string name="about_credit_okhttp">Les requêtes réseau vers Signets</string>
+    <string name="about_credit_ktor">Le code qui parle à Signets, commun avec l\'app iPhone</string>
+    <string name="about_credit_kotlinx">La lecture des données gardées et l\'écriture des dates, pareilles sur tous les téléphones</string>
     <string name="about_credit_mail">IMAP et SMTP</string>
     <string name="about_service_signets">Notes, horaire, profil, programmes et enseignants</string>
     <string name="about_service_ets_site">L\'horaire des examens finaux, lu dans le PDF que l\'ÉTS publie à chaque session</string>

@@ -50,7 +50,6 @@ fun PdfView(bytes: ByteArray, modifier: Modifier = Modifier) {
                 val renderer = PdfRenderer(descriptor)
                 val bitmaps = (0 until renderer.pageCount).map { index ->
                     renderer.openPage(index).use { page ->
-
                         val bitmap = Bitmap.createBitmap(page.width * 2, page.height * 2, Bitmap.Config.ARGB_8888)
                         bitmap.eraseColor(android.graphics.Color.WHITE)
                         page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)

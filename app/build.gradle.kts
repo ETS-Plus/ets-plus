@@ -71,6 +71,7 @@ android {
 
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2026.05.01")
+    implementation(project(":shared"))
     implementation(composeBom)
 
     implementation("org.maplibre.gl:android-sdk:13.6.1")
@@ -106,11 +107,13 @@ dependencies {
 }
 
 tasks.register<Jar>("pluginApi") {
-    dependsOn("compileGithubReleaseKotlin", "compileGithubReleaseJavaWithJavac")
+    dependsOn("compileGithubReleaseKotlin", "compileGithubReleaseJavaWithJavac", ":shared:compileAndroidMain")
     archiveFileName.set("ets-plus-api.jar")
     destinationDirectory.set(layout.buildDirectory.dir("outputs/api"))
     from(layout.buildDirectory.dir("intermediates/built_in_kotlinc/githubRelease/compileGithubReleaseKotlin/classes"))
     from(layout.buildDirectory.dir("intermediates/javac/githubRelease/compileGithubReleaseJavaWithJavac/classes"))
+
+    from(project(":shared").layout.buildDirectory.dir("classes/kotlin/android/main"))
 
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 }

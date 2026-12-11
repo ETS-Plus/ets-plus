@@ -127,7 +127,7 @@ class MainActivity : ComponentActivity() {
         val text = intent.getCharSequenceExtra(android.content.Intent.EXTRA_TEXT)?.toString().orEmpty()
         val unreadable = getString(R.string.share_target_unreadable)
         lifecycleScope.launch {
-            val files = withContext(Dispatchers.IO) { uris.mapNotNull { app.etsprivate.mail.readAttachment(this@MainActivity, it) } }
+            val files = withContext(Dispatchers.IO) { uris.mapNotNull { app.etsprivate.mail.androidReadAttachment(this@MainActivity, it) } }
             android.util.Log.i("Share", "${uris.size} shared, ${files.size} read, text=${text.length} subject=${subject.isNotBlank()}")
             if (files.size < uris.size) AppFeedback.show(unreadable)
             if (files.isEmpty() && text.isBlank() && subject.isBlank()) return@launch
@@ -162,11 +162,28 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        app.etsprivate.ui.platform.PlatformScreens.inAppBrowser = { url, onBack, visible ->
+            app.etsprivate.ui.AndroidInAppBrowser(url, onBack, visible)
+        }
+        app.etsprivate.ui.platform.PlatformScreens.stmProof = { onBack, onOpenInBrowser ->
+            app.etsprivate.ets.AndroidStmProofScreen(onBack, onOpenInBrowser)
+        }
+        app.etsprivate.ui.platform.PlatformScreens.refundsList = { onOpen ->
+            app.etsprivate.ets.AndroidRefundsList(onOpen = { onOpen(it.url) })
+        }
+        app.etsprivate.settings.installAndroidSettings(this)
+        app.etsprivate.mail.installAndroidMail()
+        app.etsprivate.ui.platform.Shell.openDestination = { app.etsprivate.plugin.AppShell.openDestination(it) }
+        app.etsprivate.ui.platform.PlatformScreens.oauthWebView = { authorizeUrl, redirectPrefix, onCode, onError, onCancel ->
+            app.etsprivate.auth.AndroidOAuthWebView(authorizeUrl, redirectPrefix, onCode, onError, onCancel)
+        }
+
         app.etsprivate.demo.Demo.restore(this)
         app.etsprivate.plugin.Plugins.load(this)
         app.etsprivate.mail.MailSync.schedule(this)
         app.etsprivate.mail.MailSync.ensureChannel(this)
-        app.etsprivate.ets.GradesSync.ensureChannel(this)
+        app.etsprivate.ets.GradesSync.notifier = app.etsprivate.ets.GradesNotifications
+        app.etsprivate.ets.GradesNotifications.ensureChannel(this)
 
         app.etsprivate.plugin.Plugins.startAll(this)
 
@@ -454,7 +471,6 @@ private fun MainScaffold(
             }
         },
     ) { padding ->
-
         val visited = remember { mutableStateListOf<String>() }
         if (selected.surface !in visited) visited.add(selected.surface)
 

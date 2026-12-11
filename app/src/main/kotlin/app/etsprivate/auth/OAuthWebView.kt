@@ -37,7 +37,7 @@ import app.etsprivate.R
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun OAuthWebView(
+fun AndroidOAuthWebView(
     authorizeUrl: String,
     redirectPrefix: String,
     onCode: (String) -> Unit,

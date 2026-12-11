@@ -69,7 +69,7 @@ class TermShareTest {
             SignetsActivityOccurrence("LOG121-03", "Conception", "Laboratoire", "A-1234", "2026-10-07T08:30:00", "2026-10-07T10:30:00"),
         )
         val classes = sharedClassesOf(occurrences)
-        assertEquals(SharedClass("LOG121", "03", "Cours", "2026-10-05", "13:30", "17:00"), classes.first())
+        assertEquals(SharedClass("LOG121", "03", "Cours", "2026-10-05", "13:30", "17:00", "A-1234", "Conception"), classes.first())
         assertEquals(1, classes.first().weekday)
         assertEquals(listOf(1, 3), typicalWeek(classes).keys.toList())
     }

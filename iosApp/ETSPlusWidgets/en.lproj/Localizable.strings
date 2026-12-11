@@ -1,0 +1,6 @@
+"widget_classes" = "Classes today";
+"widget_classes_about" = "The classes left today, or tomorrow's once today is over";
+"widget_progress" = "Term progress";
+"widget_progress_about" = "How far along the term is";
+"widget_marks" = "Latest marks";
+"widget_marks_about" = "The newest marks of the term";

@@ -1,0 +1,106 @@
+name: ETSPlus
+options:
+  bundleIdPrefix: ca.synocti
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    MARKETING_VERSION: "1.1.2"
+    CURRENT_PROJECT_VERSION: "10102"
+    DEVELOPMENT_TEAM: 2LDMJN8VKK
+    CODE_SIGN_STYLE: Automatic
+    EXCLUDED_ARCHS[sdk=iphonesimulator*]: x86_64
+targets:
+  ETSPlus:
+    type: application
+    platform: iOS
+    sources:
+      - ETSPlus
+    info:
+      path: ETSPlus/Info.plist
+      properties:
+        CFBundleIdentifier: $(PRODUCT_BUNDLE_IDENTIFIER)
+        CFBundleExecutable: $(EXECUTABLE_NAME)
+        CFBundleName: $(PRODUCT_NAME)
+        CFBundleInfoDictionaryVersion: "6.0"
+        CFBundlePackageType: APPL
+        CFBundleDisplayName: ÉTS+
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDevelopmentRegion: fr
+        CFBundleLocalizations: [fr, en]
+        UILaunchScreen: {}
+        CADisableMinimumFrameDurationOnPhone: true
+        UIBackgroundModes: [fetch]
+        BGTaskSchedulerPermittedIdentifiers: [ca.synocti.etsplus.refresh]
+        ITSAppUsesNonExemptEncryption: false
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+    dependencies:
+      - target: ETSPlusWidgets
+    scheme:
+      testTargets: [ETSPlusUITests]
+    entitlements:
+      path: ETSPlus/ETSPlus.entitlements
+      properties:
+        com.apple.security.application-groups: [group.ca.synocti.etsplus]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ca.synocti.etsplus
+        PRODUCT_NAME: ETSPlus
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1"
+        FRAMEWORK_SEARCH_PATHS: $(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)
+        OTHER_LDFLAGS: [-framework, Shared]
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+    preBuildScripts:
+      - name: Build the shared Kotlin framework
+        script: |
+          cd "$SRCROOT/.."
+          ./gradlew :shared:embedAndSignAppleFrameworkForXcode --no-daemon --build-cache
+        basedOnDependencyAnalysis: false
+
+  ETSPlusWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - ETSPlusWidgets
+    info:
+      path: ETSPlusWidgets/Info.plist
+      properties:
+        CFBundleIdentifier: $(PRODUCT_BUNDLE_IDENTIFIER)
+        CFBundleExecutable: $(EXECUTABLE_NAME)
+        CFBundleName: $(PRODUCT_NAME)
+        CFBundleInfoDictionaryVersion: "6.0"
+        CFBundlePackageType: XPC!
+        CFBundleDisplayName: ÉTS+
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDevelopmentRegion: fr
+        CFBundleLocalizations: [fr, en]
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: ETSPlusWidgets/ETSPlusWidgets.entitlements
+      properties:
+        com.apple.security.application-groups: [group.ca.synocti.etsplus]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ca.synocti.etsplus.widgets
+        PRODUCT_NAME: ETSPlusWidgets
+        TARGETED_DEVICE_FAMILY: "1"
+        SKIP_INSTALL: YES
+
+  ETSPlusUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - ETSPlusUITests
+    dependencies:
+      - target: ETSPlus
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ca.synocti.etsplus.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "1"
+        TEST_TARGET_NAME: ETSPlus

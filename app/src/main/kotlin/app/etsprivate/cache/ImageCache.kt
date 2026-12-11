@@ -23,7 +23,6 @@ object ImageCache {
                 runCatching { URL(url).openStream().use { it.readBytes() } }
                     ?.getOrNull()
                     ?.also { downloaded ->
-
                         runCatching {
                             file.parentFile?.mkdirs()
                             file.writeBytes(downloaded)

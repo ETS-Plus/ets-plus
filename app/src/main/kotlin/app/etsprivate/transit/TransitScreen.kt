@@ -646,7 +646,6 @@ private fun PlannerPage(
                     onClick = { chooseHere(end) },
                 )
                 suggestions.forEach { place ->
-
                     val title = place.name.substringBefore(", ")
                     val rest = place.name.substringAfter(", ", "").ifBlank { null }
                     SuggestionRow(

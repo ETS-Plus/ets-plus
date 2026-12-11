@@ -65,7 +65,6 @@ class BuiltInPage(private val destination: NavDestination) : EtsPlugin {
             Tab.SETTINGS -> SettingsScreen(
                 currentTheme = AppShell.theme,
                 onThemeChange = { AppShell.onThemeChange(it) },
-                onNavDestinationsChange = { AppShell.onDestinationsChange(it) },
             )
         }
     }

@@ -46,7 +46,7 @@ import app.etsprivate.ui.TopLoadingBar
 import app.etsprivate.ui.theme.Spacing
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull
-import org.json.JSONObject
+import app.etsprivate.json.JSONObject
 
 data class RefundItem(val labelRes: Int, val url: String, val icon: ImageVector, val external: Boolean = false)
 
@@ -199,7 +199,7 @@ fun RefundStatusProbe(reloadKey: Int, onStatus: (String, RefundStatus?) -> Unit,
                 return@forEach
             }
             val raw = script(view, PROBE)?.let {
-                runCatching { org.json.JSONTokener(it).nextValue() as? String }.getOrNull()
+                runCatching { app.etsprivate.json.JSONTokener(it).nextValue() as? String }.getOrNull()
             }
             android.util.Log.i("Refunds", "${item.url} -> $raw")
             onStatus(item.url, raw?.let { runCatching { parseStatus(it) }.getOrNull() })
@@ -239,7 +239,7 @@ private fun parseStatus(json: String): RefundStatus {
 }
 
 @Composable
-fun RefundsListContent(onOpen: (RefundItem) -> Unit) {
+fun AndroidRefundsList(onOpen: (RefundItem) -> Unit) {
     val context = LocalContext.current
 
     var statuses by remember {
@@ -257,7 +257,6 @@ fun RefundsListContent(onOpen: (RefundItem) -> Unit) {
     RefundStatusProbe(
         reloadKey = reloadKey,
         onStatus = { url, status ->
-
             if (status != null) {
                 statuses = statuses + (url to status)
                 MemoryCache.put(CACHE_KEY, statuses)

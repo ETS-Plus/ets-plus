@@ -51,7 +51,7 @@ import kotlinx.coroutines.launch
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun InAppBrowser(url: String, onBack: () -> Unit, visible: Boolean = true) {
+fun AndroidInAppBrowser(url: String, onBack: () -> Unit, visible: Boolean = true) {
     val noAppMessage = stringResource(R.string.browser_no_app)
     val fileFailed = stringResource(R.string.browser_file_failed)
     val openingFile = stringResource(R.string.browser_opening_file)

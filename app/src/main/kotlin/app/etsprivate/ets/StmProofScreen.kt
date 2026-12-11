@@ -34,16 +34,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import org.json.JSONObject
+import app.etsprivate.json.JSONObject
 import java.net.URLEncoder
 import java.net.HttpURLConnection
 import java.net.URL
 
-const val STM_PROOF_URL = "https://signets-ens.etsmtl.ca/Secure/DocPreuveSTM.aspx"
-
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun StmProofScreen(onBack: () -> Unit, onOpenInBrowser: () -> Unit) {
+fun AndroidStmProofScreen(onBack: () -> Unit, onOpenInBrowser: () -> Unit) {
     BackHandler(onBack = onBack)
     val context = LocalContext.current
 

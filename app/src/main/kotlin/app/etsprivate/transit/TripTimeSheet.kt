@@ -237,12 +237,12 @@ fun TripTimeSheet(current: TripTime, onDismiss: () -> Unit, onPick: (TripTime) -
     }
 
     if (pickingClass) {
-        var weekAnchor by remember { mutableStateOf(Calendar.getInstance()) }
+        var weekAnchor by remember { mutableStateOf(app.etsprivate.compat.Calendar.getInstance()) }
         AppBottomSheet(
             title = pluginString(R.string.transit_for_a_class),
             onDismissRequest = { pickingClass = false },
             titleAction = {
-                IconButton(onClick = { weekAnchor = Calendar.getInstance() }) {
+                IconButton(onClick = { weekAnchor = app.etsprivate.compat.Calendar.getInstance() }) {
                     app.etsprivate.ets.TodayGlyph(Calendar.getInstance().get(Calendar.DAY_OF_MONTH))
                 }
             },

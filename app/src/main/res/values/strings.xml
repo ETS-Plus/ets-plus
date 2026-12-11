@@ -157,6 +157,8 @@
     <string name="about_credit_ets_mobile">The school\'s own student app. Its endpoints, its field names and its rule for the current session were read from its source.</string>
     <string name="about_credit_androidx">The language, the toolkit and the interface this is written in</string>
     <string name="about_credit_okhttp">The HTTP client behind the calls to Signets</string>
+    <string name="about_credit_ktor">The code that talks to Signets, shared with the iPhone app</string>
+    <string name="about_credit_kotlinx">Reading saved data and writing dates, the same way on every phone</string>
     <string name="about_credit_mail">IMAP and SMTP</string>
     <string name="about_service_signets">Grades, schedule, profile, programmes and teachers</string>
     <string name="about_service_ets_site">The final exam schedule, read from the PDF ÉTS posts each session</string>

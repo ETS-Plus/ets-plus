@@ -316,7 +316,6 @@ fun TransitMapScreen(
     LaunchedEffect(granted) {
         if (granted) {
             CurrentPosition.updates(context).collect { fix ->
-
                 if (!fixFilter.accept(fix, android.os.SystemClock.elapsedRealtime())) return@collect
                 position = fix.point
                 currentLocalTracker.onFix(fix, System.currentTimeMillis())
@@ -1208,7 +1207,6 @@ private const val PASSED_OPACITY = 0.3f
 private fun stopFeatures(legs: List<DrawnLeg>, progress: TripPoint? = null): FeatureCollection =
     FeatureCollection.fromFeatures(
         legs.filter { it.milestone.isTransit }.flatMap { leg ->
-
             listOfNotNull(
                 leg.points.firstOrNull()?.let { it to leg.milestone.departureStop },
                 leg.points.lastOrNull()?.let { it to leg.milestone.arrivalStop },
