@@ -1,5 +1,7 @@
 package app.etsprivate.platform
 
+import kotlinx.cinterop.BetaInteropApi
+import kotlinx.cinterop.CVariable
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.UByteVar
 import kotlinx.cinterop.addressOf
@@ -8,14 +10,14 @@ import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.ptr
 import kotlinx.cinterop.reinterpret
 import kotlinx.cinterop.usePinned
-import platform.Foundation.NSString
 import platform.Foundation.NSData
+import platform.Foundation.NSString
 import platform.Foundation.create
 import platform.Foundation.decomposedStringWithCanonicalMapping
+import platform.zlib.ZLIB_VERSION
 import platform.zlib.Z_NO_FLUSH
 import platform.zlib.Z_OK
 import platform.zlib.Z_STREAM_END
-import platform.zlib.ZLIB_VERSION
 import platform.zlib.inflate as zInflate
 import platform.zlib.inflateEnd
 import platform.zlib.inflateInit_
@@ -52,9 +54,9 @@ actual fun inflate(data: ByteArray): ByteArray {
 }
 
 @OptIn(ExperimentalForeignApi::class)
-private inline fun <reified T : kotlinx.cinterop.CVariable> sizeOf(): Long = kotlinx.cinterop.sizeOf<T>()
+private inline fun <reified T : CVariable> sizeOf(): Long = kotlinx.cinterop.sizeOf<T>()
 
-@OptIn(ExperimentalForeignApi::class, kotlinx.cinterop.BetaInteropApi::class)
+@OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 actual fun platformDecode(bytes: ByteArray, charset: String): String? {
     val cf = platform.CoreFoundation.CFStringConvertIANACharSetNameToEncoding(
         platform.Foundation.CFBridgingRetain(charset.trim().trim('"')) as platform.CoreFoundation.CFStringRef?,

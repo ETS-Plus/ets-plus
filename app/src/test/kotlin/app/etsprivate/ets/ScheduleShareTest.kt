@@ -2,7 +2,6 @@ package app.etsprivate.ets
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ScheduleShareTest {
@@ -18,47 +17,6 @@ class ScheduleShareTest {
     @Test fun anythingElseIsNotASchedule() {
         assertNull(sharedScheduleFromJson("{\"format\":1,\"classes\":[]}"))
         assertNull(sharedScheduleFromJson("not json"))
-    }
-
-    @Test fun theSameClassAtTheSameTimeIsInCommon() {
-        val me = listOf(c("LOG121", 1, "13:30", "17:00"), c("MAT350", 1, "08:30", "12:00"))
-        val friend = listOf(c("LOG121", 1, "13:30", "17:00"), c("GTI100", 1, "08:30", "12:00"))
-        val monday = compareTerms(listOf(me, friend)).single()
-        assertEquals(listOf("LOG121"), monday.commonClasses.map { it.acronym })
-    }
-
-    @Test fun anotherGroupIsNotInCommon() {
-        val me = listOf(c("LOG121", 1, "13:30", "17:00", group = "01"))
-        val friend = listOf(c("LOG121", 1, "13:30", "17:00", group = "02"))
-        assertTrue(compareTerms(listOf(me, friend)).single().commonClasses.isEmpty())
-    }
-
-    @Test fun aBreakIsWhenEveryoneIsFreeBetweenClasses() {
-        val me = listOf(c("MAT350", 2, "08:30", "12:00"), c("LOG121", 2, "13:30", "17:00"))
-        val friend = listOf(c("GTI100", 2, "09:00", "11:00"), c("ING150", 2, "13:30", "16:00"))
-        val tuesday = compareTerms(listOf(me, friend)).single()
-        assertEquals(listOf(TimeSpan("12:00", "13:30")), tuesday.commonBreaks)
-    }
-
-    @Test fun noBreakBeforeSomeoneArrivesOrAfterSomeoneLeaves() {
-        val me = listOf(c("MAT350", 3, "08:30", "10:00"), c("LOG121", 3, "15:00", "17:00"))
-        val friend = listOf(c("GTI100", 3, "13:00", "14:00"))
-        val wednesday = compareTerms(listOf(me, friend)).single()
-        assertTrue(wednesday.commonBreaks.isEmpty())
-    }
-
-    @Test fun onlyDaysEveryoneIsAtSchool() {
-        val me = listOf(c("A", 1, "08:30", "10:00"), c("B", 4, "08:30", "10:00"))
-        val friend = listOf(c("C", 4, "11:00", "12:00"))
-        assertEquals(listOf("2026-10-08"), compareTerms(listOf(me, friend)).map { it.date })
-    }
-
-    @Test fun threePeopleShareOnlyWhatAllThreeShare() {
-        val a = listOf(c("LOG121", 1, "13:30", "17:00"), c("X", 1, "08:30", "10:00"))
-        val b = listOf(c("LOG121", 1, "13:30", "17:00"), c("Y", 1, "09:00", "10:30"))
-        val third = listOf(c("Z", 1, "10:00", "11:00"))
-        val monday = compareTerms(listOf(a, b, third)).single()
-        assertTrue(monday.commonClasses.isEmpty())
     }
 }
 

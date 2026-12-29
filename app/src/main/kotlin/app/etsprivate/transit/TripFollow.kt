@@ -1,35 +1,38 @@
 package app.etsprivate.transit
 
-import app.etsprivate.R
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.core.app.NotificationCompat
-import androidx.core.content.ContextCompat
-import app.etsprivate.MainActivity
-import app.etsprivate.plugin.PluginForegroundService
-import app.etsprivate.plugin.PluginService
-import app.etsprivate.plugin.ServiceShell
-import app.etsprivate.settings.Settings
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.media.AudioAttributes
+import android.media.RingtoneManager
 import android.os.SystemClock
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import app.etsprivate.MainActivity
+import app.etsprivate.platform.formatString
+import app.etsprivate.res.R
+import app.etsprivate.settings.Settings
+import kotlin.math.sqrt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import org.json.JSONObject
+import app.etsprivate.transport.LatLng
+import app.etsprivate.transport.Milestone
+import app.etsprivate.transport.Itinerary
+import app.etsprivate.transport.isRail
 
 object TripFollow {
     var trip: Itinerary? by mutableStateOf(null)
@@ -43,10 +46,7 @@ object TripFollow {
 
     fun start(context: Context, itinerary: Itinerary) {
         trip = itinerary
-
-        PluginForegroundService.start(context, TransportModule.id, TripFollowWork.ACTION_FOLLOW)
-
-        RideLog.start(context)
+        TripService.start(context, TripService.ACTION_FOLLOW)
     }
 
     fun stop(context: Context) {
@@ -58,8 +58,7 @@ object TripFollow {
             manager.cancel(TripFollowWork.ALERT_ID)
             manager.cancel(TripFollowWork.ONGOING_ID)
         }
-        RideLog.stop(context)
-        PluginForegroundService.stop(context)
+        TripService.stop(context)
     }
 
     val active: Boolean get() = trip != null
@@ -74,9 +73,9 @@ object TripFollow {
         .map { Triple(it.routeShortName?.trim(), it.departureStop?.trim(), it.arrivalStop?.trim()) }
 }
 
-object TripFollowWork : PluginService {
-    private var shell: ServiceShell? = null
-    private val context: Context get() = shell!!.context
+object TripFollowWork {
+    private var service: TripService? = null
+    private val context: Context get() = service!!
 
     private var scope: CoroutineScope? = null
     private val alerted = mutableSetOf<Int>()
@@ -91,8 +90,6 @@ object TripFollowWork : PluginService {
     private var sensors: SensorManager? = null
     private var shakeSum = 0.0
     private var shakeCount = 0
-    private var lastRms: Double? = null
-    private var lastFeel = MotionStops.Feel.STILL
 
     private val shaking = object : SensorEventListener {
         override fun onSensorChanged(event: SensorEvent) {
@@ -104,26 +101,26 @@ object TripFollowWork : PluginService {
         override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
     }
 
-    override fun onStart(shell: ServiceShell) {
-        this.shell = shell
+    fun onStart(service: TripService) {
+        this.service = service
         alerted.clear()
         filter = FixFilter()
         tracker = null
         trackedTrip = null
         shown = null
-        vehicles = VehicleWatch(shell.context)
-        ensureChannels(shell.context)
+        vehicles = VehicleWatch()
+        ensureChannels(service)
 
         val first = TripFollow.trip?.milestones?.firstOrNull()
-        shell.foreground(
+        service.startForeground(
             ONGOING_ID,
-            ongoingNotification(first?.summary ?: Plug.string(R.string.tab_transit), first?.arrivalStop),
+            ongoingNotification(first?.summary ?: R.string.tab_transit.text, first?.arrivalStop),
         )
 
         val running = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         scope = running
         running.launch {
-            CurrentPosition.updates(shell.context).collect { fix ->
+            CurrentPosition.updates(service).collect { fix ->
                 if (!filter.accept(fix, SystemClock.elapsedRealtime())) return@collect
                 lastFix = fix
                 currentTracker()?.onFix(fix, System.currentTimeMillis())
@@ -143,34 +140,31 @@ object TripFollowWork : PluginService {
                 if (second % 10 == 0) launch { askAboutTheBus() }
             }
         }
-        sensors = shell.context.getSystemService(SensorManager::class.java)?.also { manager ->
+        sensors = service.getSystemService(SensorManager::class.java)?.also { manager ->
             manager.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION)?.let { sensor ->
                 manager.registerListener(shaking, sensor, SensorManager.SENSOR_DELAY_UI)
             }
         }
     }
 
-    override fun onCommand(shell: ServiceShell, action: String?) {
-        if (action == ACTION_STOP) {
-            TripFollow.stop(shell.context)
-            shell.stop()
-        }
-    }
-
-    override fun onStop() {
+    fun onStop() {
         sensors?.unregisterListener(shaking)
         sensors = null
         scope?.cancel()
         scope = null
         tracker = null
         trackedTrip = null
-        shell = null
+        service = null
+
+        countedFor = null
+        counted.clear()
+        waitingAt = null
     }
 
     private fun currentTracker(): TripTracker? {
         val trip = TripFollow.trip
         if (trip == null) {
-            shell?.stop()
+            service?.stopSelf()
             return null
         }
         if (trip === trackedTrip) return tracker
@@ -183,20 +177,14 @@ object TripFollowWork : PluginService {
             alerted.clear()
         }
         trackedTrip = trip
-        RideLog.trip(trip)
         return tracker
     }
 
     private fun feel(now: Long) {
-        if (shakeCount == 0) {
-            lastRms = null
-            return
-        }
-        val rms = kotlin.math.sqrt(shakeSum / shakeCount)
+        if (shakeCount == 0) return
+        val rms = sqrt(shakeSum / shakeCount)
         shakeSum = 0.0
         shakeCount = 0
-        lastRms = rms
-        lastFeel = MotionStops.feel(rms)
         tracker?.onShake(now, rms)
     }
 
@@ -215,22 +203,6 @@ object TripFollowWork : PluginService {
         val tracker = tracker ?: return
         val state = tracker.state
         TripFollow.state = state
-        RideLog.placed(
-            JSONObject()
-                .put("kind", "tracker")
-                .put("mode", state.mode.name)
-                .put("why", state.why)
-                .put("leg", state.point?.legIndex ?: JSONObject.NULL)
-                .put("along", state.point?.alongMeters ?: JSONObject.NULL)
-                .put("estimated", state.point?.estimated ?: JSONObject.NULL)
-                .put("travelled", state.travelled)
-                .put("offLine", state.offLine ?: JSONObject.NULL)
-                .put("stations", state.stationsCounted)
-                .put("rms", lastRms ?: JSONObject.NULL)
-                .put("feel", lastFeel.name)
-                .put("stopsLeft", TripFollow.stopsLeft ?: JSONObject.NULL),
-            perSecond = true,
-        )
         val point = state.point ?: return
         val leg = tracker.legs.getOrNull(point.legIndex) ?: return
 
@@ -239,7 +211,7 @@ object TripFollowWork : PluginService {
             shown = point.legIndex to stops
             val stop = listOfNotNull(
                 leg.milestone.arrivalStop,
-                stops?.let { Plug.string(R.string.transit_map_stops, it) },
+                stops?.let { formatString(R.string.transit_map_stops.text, it) },
             ).joinToString(" · ")
             notify(ONGOING_ID, ongoingNotification(leg.milestone.summary, stop))
         }
@@ -273,13 +245,12 @@ object TripFollowWork : PluginService {
         if (!due) return
 
         alerted.add(point.legIndex)
-        note("alert")
         notify(
             ALERT_ID,
             NotificationCompat.Builder(context, ALERT_CHANNEL)
                 .setSmallIcon(android.R.drawable.ic_dialog_map)
                 .setContentTitle(
-                    Plug.string(if (rail) R.string.transit_alert_metro_title else R.string.transit_alert_bus_title),
+                    (if (rail) R.string.transit_alert_metro_title else R.string.transit_alert_bus_title).text,
                 )
                 .setContentText(leg.milestone.arrivalStop ?: leg.milestone.summary)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -291,27 +262,39 @@ object TripFollowWork : PluginService {
         )
     }
 
-    private fun note(what: String) = RideLog.placed(JSONObject().put("kind", what))
-
     private var waitingAt: Triple<Milestone, Long, LatLng>? = null
+
+    private var countedFor: Itinerary? = null
+    private val counted = mutableSetOf<Pair<String?, String?>>()
+
+    private fun rideOf(leg: Milestone) = leg.routeShortName?.trim() to leg.departureStop?.trim()
 
     private fun watchForLateness(fix: PositionFix) {
         if (!Settings.getTrackDelays(context)) return
         val trip = TripFollow.trip ?: return
         val now = System.currentTimeMillis() / 1000
+        if (countedFor?.let { TripFollow.isSameTrip(it) } != true) {
+            countedFor = trip
+            counted.clear()
+            waitingAt = null
+        }
         val waiting = waitingAt
 
         if (waiting != null) {
-            val (_, due, stop) = waiting
-            val leftTheStop = distanceMeters(stop, fix.point) > 200 || (fix.speed ?: 0f) > 6f
+            val (leg, due, stop) = waiting
+
+            val away = distanceMeters(stop, fix.point)
+            val leftTheStop = away > 200 || (away > 80 && (fix.speed ?: 0f) > 6f)
             if (!leftTheStop) return
             waitingAt = null
+            counted += rideOf(leg)
             TripStats.record(context, wasLate = now > due + 60)
             return
         }
 
         val ride = trip.milestones.firstOrNull { leg ->
             leg.isTransit &&
+                rideOf(leg) !in counted &&
                 leg.departureTime > 0 &&
                 now > leg.departureTime - 600 &&
                 now < leg.departureTime + 3_600 &&
@@ -325,9 +308,7 @@ object TripFollowWork : PluginService {
         val stopIntent = PendingIntent.getService(
             context,
             1,
-            Intent(context, PluginForegroundService::class.java)
-                .putExtra(PluginForegroundService.EXTRA_MODULE, TransportModule.id)
-                .setAction(ACTION_STOP),
+            TripService.intent(context, TripService.ACTION_STOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         return NotificationCompat.Builder(context, ONGOING_CHANNEL)
@@ -335,7 +316,7 @@ object TripFollowWork : PluginService {
             .setContentTitle(title)
             .setContentText(stop.orEmpty())
 
-            .addAction(0, Plug.string(R.string.transit_follow_stop), stopIntent)
+            .addAction(0, R.string.transit_follow_stop.text, stopIntent)
             .setOngoing(true)
             .setSilent(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
@@ -352,17 +333,10 @@ object TripFollowWork : PluginService {
     )
 
     private fun notify(id: Int, notification: Notification) {
-        if (ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) !=
-            PackageManager.PERMISSION_GRANTED &&
-            android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU
-        ) {
-            return
-        }
-        shell?.notify(id, notification)
+        val manager = NotificationManagerCompat.from(context)
+        if (manager.areNotificationsEnabled()) manager.notify(id, notification)
     }
 
-    private const val ACTION_STOP = "app.etsprivate.STOP_FOLLOWING"
-    const val ACTION_FOLLOW = "app.etsprivate.FOLLOW_TRIP"
     private const val ONGOING_CHANNEL = "trip-following"
 
     private const val ALERT_CHANNEL = "trip-get-off-loud"
@@ -374,23 +348,23 @@ object TripFollowWork : PluginService {
         manager.createNotificationChannel(
             NotificationChannel(
                 ONGOING_CHANNEL,
-                Plug.string(R.string.transit_follow_channel),
+                R.string.transit_follow_channel.text,
                 NotificationManager.IMPORTANCE_LOW,
             ),
         )
         manager.createNotificationChannel(
             NotificationChannel(
                 ALERT_CHANNEL,
-                Plug.string(R.string.transit_alert_channel),
+                R.string.transit_alert_channel.text,
                 NotificationManager.IMPORTANCE_HIGH,
             ).apply {
                 enableVibration(true)
                 vibrationPattern = longArrayOf(0, 400, 200, 400)
                 setSound(
-                    android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION),
-                    android.media.AudioAttributes.Builder()
-                        .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION)
-                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION),
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                         .build(),
                 )
             },

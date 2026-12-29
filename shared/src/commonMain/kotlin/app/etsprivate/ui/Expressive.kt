@@ -1,58 +1,70 @@
 package app.etsprivate.ui
 
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.offset
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.runtime.getValue
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
-import app.etsprivate.res.stringResource
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import app.etsprivate.res.R
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import app.etsprivate.ui.theme.Spacing
+import kotlinx.coroutines.delay
+import app.etsprivate.ui.theme.AppShapes
 
 val GroupGap: Dp = 2.dp
 
@@ -80,10 +92,10 @@ fun ExpressivePage(
     title: String,
     onBack: (() -> Unit)? = null,
     actions: @Composable () -> Unit = {},
-    scroll: androidx.compose.foundation.ScrollState? = null,
+    scroll: ScrollState? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val density = androidx.compose.ui.platform.LocalDensity.current
+    val density = LocalDensity.current
 
     val section = true
 
@@ -94,7 +106,7 @@ fun ExpressivePage(
 
     if (section) {
         androidx.compose.runtime.LaunchedEffect(state) {
-            androidx.compose.runtime.snapshotFlow { state.isScrollInProgress }.collect { scrolling ->
+            snapshotFlow { state.isScrollInProgress }.collect { scrolling ->
                 val at = state.value
                 if (!scrolling && at in 1 until titleHeight) {
                     state.animateScrollTo(if (at < titleHeight / 2) 0 else titleHeight)
@@ -105,7 +117,7 @@ fun ExpressivePage(
     Column(modifier = Modifier.fillMaxSize().background(pageColor)) {
         if (section) {
             Row(
-                modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = 4.dp, end = 8.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = Spacing.quarter, end = Spacing.half),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (onBack != null) RoundBackButton(onBack)
@@ -115,7 +127,7 @@ fun ExpressivePage(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
 
-                    modifier = Modifier.weight(1f).padding(start = if (onBack != null) 8.dp else 12.dp).graphicsLayer {
+                    modifier = Modifier.weight(1f).padding(start = if (onBack != null) Spacing.half else Spacing.default).graphicsLayer {
                         val shown = ((progress() - 0.6f) / 0.4f).coerceIn(0f, 1f)
                         alpha = shown
                         translationY = (1f - shown) * 12.dp.toPx()
@@ -124,20 +136,20 @@ fun ExpressivePage(
                 actions()
             }
         }
-        androidx.compose.foundation.layout.BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val least = if (section) maxHeight + with(density) { titleHeight.toDp() } else 0.dp
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(state)
                     .heightIn(min = least)
-                    .padding(bottom = 24.dp),
+                    .padding(bottom = Spacing.double),
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .then(if (section) Modifier.height(SectionTitleHeight) else Modifier)
-                        .padding(start = GroupMargin + 12.dp, end = GroupMargin, top = if (section) 8.dp else 48.dp, bottom = if (section) 0.dp else 28.dp),
+                        .padding(start = GroupMargin + Spacing.default, end = GroupMargin, top = if (section) Spacing.half else 48.dp, bottom = if (section) 0.dp else 28.dp),
                     contentAlignment = Alignment.CenterStart,
                 ) {
                     Text(
@@ -151,7 +163,7 @@ fun ExpressivePage(
                             val scale = 1f - 0.3f * p
                             scaleX = scale
                             scaleY = scale
-                            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
+                            transformOrigin = TransformOrigin(0f, 0.5f)
                             alpha = (1f - p / 0.7f).coerceIn(0f, 1f)
                         },
                     )
@@ -165,8 +177,8 @@ fun ExpressivePage(
 val SectionTitleHeight: Dp = 96.dp
 
 @Composable
-fun rememberSectionScroll(): androidx.compose.foundation.ScrollState {
-    val px = with(androidx.compose.ui.platform.LocalDensity.current) { SectionTitleHeight.roundToPx() }
+fun rememberSectionScroll(): ScrollState {
+    val px = with(LocalDensity.current) { SectionTitleHeight.roundToPx() }
     return rememberScrollState(initial = px)
 }
 
@@ -193,7 +205,7 @@ fun SettingsGroup(
         scope.rows.forEachIndexed { index, row -> row(groupShape(index, scope.rows.size)) }
     }
     if (footer != null) GroupFooter(footer)
-    Box(modifier = Modifier.padding(bottom = if (footer == null) 20.dp else 12.dp))
+    Box(modifier = Modifier.padding(bottom = if (footer == null) 20.dp else Spacing.default))
 }
 
 @Composable
@@ -202,7 +214,7 @@ fun RoundedGroup(modifier: Modifier = Modifier, content: @Composable ColumnScope
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = GroupMargin)
-            .clip(RoundedCornerShape(OuterCorner)),
+            .clip(AppShapes.card),
         verticalArrangement = Arrangement.spacedBy(GroupGap),
         content = content,
     )
@@ -215,7 +227,7 @@ fun GroupHeader(text: String) {
         style = MaterialTheme.typography.labelLarge,
         fontWeight = FontWeight.SemiBold,
         color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = GroupMargin + 16.dp, end = GroupMargin + 16.dp, top = 4.dp, bottom = 8.dp),
+        modifier = Modifier.padding(start = GroupMargin + Spacing.oneHalf, end = GroupMargin + Spacing.oneHalf, top = Spacing.quarter, bottom = Spacing.half),
     )
 }
 
@@ -225,7 +237,7 @@ fun GroupFooter(text: String) {
         text,
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = GroupMargin + 16.dp, end = GroupMargin + 16.dp, top = 8.dp),
+        modifier = Modifier.padding(start = GroupMargin + Spacing.oneHalf, end = GroupMargin + Spacing.oneHalf, top = Spacing.half),
     )
 }
 
@@ -251,13 +263,13 @@ fun SettingsItem(
     badge: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val haptic = LocalHapticFeedback.current
     val tap: (() -> Unit)? = when {
         !enabled -> null
         trailing is Trailing.Toggle -> ({
             haptic.performHapticFeedback(
-                if (!trailing.checked) androidx.compose.ui.hapticfeedback.HapticFeedbackType.ToggleOn
-                else androidx.compose.ui.hapticfeedback.HapticFeedbackType.ToggleOff,
+                if (!trailing.checked) HapticFeedbackType.ToggleOn
+                else HapticFeedbackType.ToggleOff,
             )
             trailing.onChange(!trailing.checked)
         })
@@ -272,7 +284,7 @@ fun SettingsItem(
             .pointedAt(title)
             .then(if (tap != null) Modifier.clickable(onClick = tap) else Modifier)
             .heightIn(min = if (summary != null) 72.dp else 56.dp)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = Spacing.oneHalf, vertical = Spacing.default),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
@@ -331,13 +343,13 @@ fun SettingsItem(
 
 @Composable
 fun ExpressiveSwitch(checked: Boolean, onChange: (Boolean) -> Unit, enabled: Boolean = true) {
-    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val haptic = LocalHapticFeedback.current
     Switch(
         checked = checked,
         onCheckedChange = { on ->
             haptic.performHapticFeedback(
-                if (on) androidx.compose.ui.hapticfeedback.HapticFeedbackType.ToggleOn
-                else androidx.compose.ui.hapticfeedback.HapticFeedbackType.ToggleOff,
+                if (on) HapticFeedbackType.ToggleOn
+                else HapticFeedbackType.ToggleOff,
             )
             onChange(on)
         },
@@ -358,27 +370,27 @@ val IconColors = listOf(
 )
 
 object PointedSetting {
-    var title by androidx.compose.runtime.mutableStateOf<String?>(null)
+    var title by mutableStateOf<String?>(null)
 }
 
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun Modifier.pointedAt(title: String): Modifier {
     val pointed = PointedSetting.title == title
-    val requester = androidx.compose.runtime.remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
-    var lit by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val requester = remember { BringIntoViewRequester() }
+    var lit by remember { mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(pointed) {
         if (!pointed) return@LaunchedEffect
 
-        kotlinx.coroutines.delay(250)
+        delay(250)
         requester.bringIntoView()
         lit = true
-        kotlinx.coroutines.delay(1_600)
+        delay(1_600)
         lit = false
     }
-    val wash by androidx.compose.animation.animateColorAsState(
+    val wash by animateColorAsState(
         if (lit) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f) else Color.Transparent,
-        animationSpec = androidx.compose.animation.core.tween(400),
+        animationSpec = tween(400),
         label = "pointed-setting",
     )
     return this
@@ -387,9 +399,9 @@ fun Modifier.pointedAt(title: String): Modifier {
 }
 
 object Immersive {
-    var hideBottomBar by androidx.compose.runtime.mutableStateOf(false)
+    var hideBottomBar by mutableStateOf(false)
 
-    var lightStatusBar by androidx.compose.runtime.mutableStateOf<Boolean?>(null)
+    var lightStatusBar by mutableStateOf<Boolean?>(null)
         private set
 
     private var statusBarOwner: Any? = null
@@ -405,12 +417,12 @@ object Immersive {
         lightStatusBar = null
     }
 
-    var snackbarLift by androidx.compose.runtime.mutableStateOf(0.dp)
+    var snackbarLift by mutableStateOf(0.dp)
 }
 
 @Composable
 fun FullScreenDialog(onDismissRequest: () -> Unit, content: @Composable () -> Unit) {
-    androidx.compose.ui.window.Dialog(
+    Dialog(
         onDismissRequest = onDismissRequest,
         properties = fullPageDialogProperties(),
     ) {
@@ -438,14 +450,14 @@ fun WithNoticeDot(shown: Boolean, content: @Composable () -> Unit) {
 fun RespectHaptics(content: @Composable () -> Unit) {
     val enabled = Haptics.enabled
     ViewHapticsEffect(enabled)
-    val own = androidx.compose.ui.platform.LocalHapticFeedback.current
-    androidx.compose.runtime.CompositionLocalProvider(
-        androidx.compose.ui.platform.LocalHapticFeedback provides if (enabled) own else Haptics.silent,
+    val own = LocalHapticFeedback.current
+    CompositionLocalProvider(
+        LocalHapticFeedback provides if (enabled) own else Haptics.silent,
         content = content,
     )
 }
 
-expect fun fullPageDialogProperties(): androidx.compose.ui.window.DialogProperties
+expect fun fullPageDialogProperties(): DialogProperties
 
 @Composable
 expect fun DialogBarsAppearance(light: Boolean)

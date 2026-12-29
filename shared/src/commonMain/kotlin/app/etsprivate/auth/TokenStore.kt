@@ -1,13 +1,14 @@
 package app.etsprivate.auth
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import app.etsprivate.demo.DemoState
 import app.etsprivate.platform.PlatformContext as Context
 import app.etsprivate.platform.SecureStore
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 
 object TokenStore {
-    var revision by androidx.compose.runtime.mutableIntStateOf(0)
+    var revision by mutableIntStateOf(0)
         private set
 
     fun load(context: Context, account: String): TokenSet? {

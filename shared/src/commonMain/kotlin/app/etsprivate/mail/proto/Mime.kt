@@ -1,20 +1,27 @@
 package app.etsprivate.mail.proto
 
 import app.etsprivate.mail.MailAddress
+import app.etsprivate.mail.OutgoingAttachment
 import app.etsprivate.platform.decodeCharset
+import app.etsprivate.platform.latin1
+import kotlin.io.encoding.Base64
+import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.UtcOffset
 import kotlinx.datetime.toInstant
-import kotlin.io.encoding.Base64
-import kotlin.io.encoding.ExperimentalEncodingApi
 
 class Headers(val lines: List<Pair<String, String>>) {
     operator fun get(name: String): String? = lines.firstOrNull { it.first.equals(name, ignoreCase = true) }?.second
-    fun all(name: String): List<String> = lines.filter { it.first.equals(name, ignoreCase = true) }.map { it.second }
 
     companion object {
+        fun parse(raw: ByteArray): Headers = Headers(
+            parse(latin1(raw)).lines.map { (name, value) ->
+                name to (latin1Bytes(value).decodeToString().takeIf { '\uFFFD' !in it } ?: value)
+            },
+        )
+
         fun parse(text: String): Headers {
             val out = mutableListOf<Pair<String, String>>()
             for (raw in text.split("\r\n", "\n")) {
@@ -29,19 +36,6 @@ class Headers(val lines: List<Pair<String, String>>) {
                 out += raw.substring(0, colon).trim() to raw.substring(colon + 1).trim()
             }
             return Headers(out)
-        }
-    }
-}
-
-class ContentType(val type: String, val params: Map<String, String>) {
-    fun isA(pattern: String): Boolean =
-        if (pattern.endsWith("/*")) type.startsWith(pattern.dropLast(1)) else type == pattern
-
-    companion object {
-        fun parse(value: String?): ContentType {
-            if (value.isNullOrBlank()) return ContentType("text/plain", mapOf("charset" to "us-ascii"))
-            val parts = splitParams(value)
-            return ContentType(parts.first.lowercase(), parts.second)
         }
     }
 }
@@ -150,7 +144,8 @@ fun decodeWords(text: String): String {
 }
 
 fun quotedPrintable(raw: ByteArray): ByteArray {
-    val out = ArrayList<Byte>(raw.size)
+    val out = ByteArray(raw.size)
+    var n = 0
     var i = 0
     while (i < raw.size) {
         val b = raw[i]
@@ -161,21 +156,22 @@ fun quotedPrintable(raw: ByteArray): ByteArray {
             }
             if (i + 2 < raw.size) {
                 val hex = raw.copyOfRange(i + 1, i + 3).decodeToString().toIntOrNull(16)
-                if (hex != null) { out += hex.toByte(); i += 3; continue }
+                if (hex != null) { out[n++] = hex.toByte(); i += 3; continue }
             }
         }
-        out += b
+        out[n++] = b
         i++
     }
-    return out.toByteArray()
+    return out.copyOf(n)
 }
 
 @OptIn(ExperimentalEncodingApi::class)
 fun decodeTransfer(raw: ByteArray, encoding: String?): ByteArray = when (encoding?.trim()?.lowercase()) {
     "base64" -> {
-        val clean = raw.filter { it.toInt().toChar() !in " \t\r\n" }.toByteArray()
-        val usable = clean.copyOf(clean.size - clean.size % 4)
-        runCatching { Base64.Default.withPadding(Base64.PaddingOption.ABSENT_OPTIONAL).decode(usable) }.getOrDefault(ByteArray(0))
+        val clean = ByteArray(raw.size)
+        var n = 0
+        for (b in raw) if (b > ' '.code) clean[n++] = b
+        runCatching { Base64.Default.withPadding(Base64.PaddingOption.ABSENT_OPTIONAL).decode(clean, 0, n - n % 4) }.getOrDefault(ByteArray(0))
     }
     "quoted-printable" -> quotedPrintable(raw)
     else -> raw
@@ -207,10 +203,8 @@ fun parseAddresses(value: String?): List<MailAddress> {
             val address = t.substring(lt + 1).substringBefore('>').trim()
             val name = t.substring(0, lt).trim().removeSurrounding("\"").replace("\\\"", "\"")
             MailAddress(decodeWords(name).trim(), address)
-        } else if ('@' in t) {
-            MailAddress("", t.substringBefore(' ').trim())
         } else {
-            null
+            MailAddress("", if ('@' in t) t.substringBefore(' ') else t)
         }
     }
 }
@@ -242,108 +236,35 @@ fun parseMailDate(value: String?): Long? {
     }.getOrNull()
 }
 
-class MimePart(
-    val headers: Headers,
-    val body: ByteArray,
-    val children: List<MimePart>,
-    val path: String,
-) {
-    val contentType: ContentType = ContentType.parse(headers["Content-Type"])
-    val encoding: String? get() = headers["Content-Transfer-Encoding"]
-    val disposition: String? get() = headers["Content-Disposition"]?.let { splitParams(it).first.lowercase() }
-    val filename: String?
-        get() = headers["Content-Disposition"]?.let { splitParams(it).second["filename"] }
-            ?.let { decodeWords(it) }
-            ?: contentType.params["name"]?.let { decodeWords(it) }
-    val contentId: String? get() = headers["Content-ID"]?.trim()?.trim('<', '>')
+private val String.isPlain get() = all { it.code in 32..126 }
 
-    fun decoded(): ByteArray = decodeTransfer(body, encoding)
-    fun text(): String = decodeCharset(decoded(), contentType.params["charset"] ?: "utf-8")
-
-    fun resolve(path: String): MimePart? {
-        if (path.isBlank()) return this
-        var current = this
-        for (index in path.split(".")) {
-            current = current.children.getOrNull(index.toIntOrNull() ?: return null) ?: return null
-        }
-        return current
+@OptIn(ExperimentalEncodingApi::class)
+fun encodeWord(text: String): String {
+    if (text.isPlain) return text
+    val pieces = mutableListOf("")
+    var i = 0
+    while (i < text.length) {
+        val end = if (text[i].isHighSurrogate() && i + 1 < text.length) i + 2 else i + 1
+        val next = text.substring(i, end)
+        if ((pieces.last() + next).encodeToByteArray().size > 45) pieces += next else pieces[pieces.lastIndex] += next
+        i = end
     }
-
-    companion object {
-        fun parse(raw: ByteArray, path: String = ""): MimePart {
-            val split = headerEnd(raw)
-            val headerText = app.etsprivate.platform.latin1(raw.copyOfRange(0, split.first))
-            val headers = Headers(Headers.parse(headerText).lines.map { (k, v) -> k to utf8IfValid(v) })
-            val body = if (split.second <= raw.size) raw.copyOfRange(split.second, raw.size) else ByteArray(0)
-            val type = ContentType.parse(headers["Content-Type"])
-            if (type.isA("multipart/*")) {
-                val boundary = type.params["boundary"]
-                if (boundary != null) {
-                    val pieces = splitMultipart(body, boundary)
-                    return MimePart(headers, body, pieces.mapIndexed { i, piece ->
-                        parse(piece, if (path.isEmpty()) "$i" else "$path.$i")
-                    }, path)
-                }
-            }
-            if (type.isA("message/rfc822") && headers["Content-Disposition"]?.startsWith("attachment", true) != true) {
-            }
-            return MimePart(headers, body, emptyList(), path)
-        }
-
-        private fun utf8IfValid(latin: String): String {
-            if (latin.all { it.code < 0x80 }) return latin
-            val bytes = ByteArray(latin.length) { latin[it].code.toByte() }
-            val text = bytes.decodeToString()
-            return if ('�' in text) latin else text
-        }
-
-        private fun headerEnd(raw: ByteArray): Pair<Int, Int> {
-            for (i in 0 until raw.size - 1) {
-                if (raw[i] == '\n'.code.toByte() && raw[i + 1] == '\n'.code.toByte()) return i + 1 to i + 2
-                if (i + 3 < raw.size && raw[i] == '\r'.code.toByte() && raw[i + 1] == '\n'.code.toByte() &&
-                    raw[i + 2] == '\r'.code.toByte() && raw[i + 3] == '\n'.code.toByte()
-                ) return i + 2 to i + 4
-            }
-            if (raw.isNotEmpty() && (raw[0] == '\r'.code.toByte() || raw[0] == '\n'.code.toByte())) return 0 to (if (raw[0] == '\r'.code.toByte()) 2 else 1)
-            return raw.size to raw.size + 1
-        }
-
-        private fun splitMultipart(body: ByteArray, boundary: String): List<ByteArray> {
-            val text = app.etsprivate.platform.latin1(body)
-            val delimiter = "--$boundary"
-            val parts = mutableListOf<ByteArray>()
-            var index = text.indexOf(delimiter)
-            while (index >= 0) {
-                var start = index + delimiter.length
-                if (text.startsWith("--", start)) break
-                start = text.indexOf('\n', start).let { if (it < 0) text.length else it + 1 }
-                val next = text.indexOf("\n$delimiter", start)
-                val end = if (next < 0) text.length else next
-                var stop = end
-                if (stop > start && text[stop - 1] == '\r') stop--
-                parts += body.copyOfRange(start, maxOf(start, stop))
-                if (next < 0) break
-                index = next + 1
-            }
-            return parts
-        }
-    }
+    return pieces.joinToString("\r\n ") { "=?UTF-8?B?" + Base64.Default.encode(it.encodeToByteArray()) + "?=" }
 }
 
-@OptIn(ExperimentalEncodingApi::class)
-fun encodeWord(text: String): String =
-    if (text.all { it.code in 32..126 }) text else "=?UTF-8?B?" + Base64.Default.encode(text.encodeToByteArray()) + "?="
-
-private fun formatAddress(address: String, name: String? = null): String =
-    if (name.isNullOrBlank()) address else {
-        val shown = if (name.all { it.code in 32..126 }) "\"" + name.replace("\"", "\\\"") + "\"" else encodeWord(name)
-        "$shown <$address>"
+private fun fileParam(name: String, value: String): String =
+    if (value.isPlain) "$name=\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+    else "$name*=UTF-8''" + value.encodeToByteArray().joinToString("") { b ->
+        val c = (b.toInt() and 0xff).toChar()
+        if (c in 'a'..'z' || c in 'A'..'Z' || c in '0'..'9' || c in ".-_") "$c"
+        else "%" + b.toUByte().toString(16).uppercase().padStart(2, '0')
     }
 
-@OptIn(ExperimentalEncodingApi::class)
-private fun base64Lines(bytes: ByteArray): String =
-    Base64.Default.encode(bytes).chunked(76).joinToString("\r\n")
+private fun formatAddress(address: String, name: String? = null): String =
+    if (name.isNullOrBlank()) address
+    else (if (name.isPlain) "\"" + name.replace("\\", "\\\\").replace("\"", "\\\"") + "\"" else encodeWord(name)) + " <$address>"
 
+@OptIn(ExperimentalEncodingApi::class)
 fun composeMessage(
     fromEmail: String,
     fromName: String?,
@@ -353,51 +274,63 @@ fun composeMessage(
     subject: String,
     body: String,
     htmlBody: String?,
-    attachments: List<app.etsprivate.mail.OutgoingAttachment>,
+    attachments: List<OutgoingAttachment>,
     inReplyTo: String?,
     references: String?,
     keepBcc: Boolean,
     dateHeader: String,
     messageId: String,
 ): ByteArray {
-    val sb = StringBuilder()
-    fun header(name: String, value: String) { sb.append(name).append(": ").append(value).append("\r\n") }
-    header("Date", dateHeader)
-    header("From", formatAddress(fromEmail, fromName))
-    if (to.isNotEmpty()) header("To", to.joinToString(", "))
-    if (cc.isNotEmpty()) header("Cc", cc.joinToString(", "))
-    if (keepBcc && bcc.isNotEmpty()) header("Bcc", bcc.joinToString(", "))
-    header("Message-ID", messageId)
-    header("Subject", encodeWord(subject))
-    inReplyTo?.let { header("In-Reply-To", it) }
-    references?.let { header("References", it) }
-    header("MIME-Version", "1.0")
-    fun textPart(content: String, type: String) =
-        "Content-Type: $type; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" +
-            base64Lines(content.encodeToByteArray()) + "\r\n"
+    val out = mutableListOf<ByteArray>()
+    fun write(text: String) { out += text.encodeToByteArray() }
+
+    fun header(name: String, values: List<String>, separator: String) {
+        val clean = values.map { v -> v.filterNot { it == '\r' || it == '\n' } }.filter { it.isNotBlank() }
+        if (clean.isNotEmpty()) write("$name: " + clean.joinToString("$separator\r\n ") + "\r\n")
+    }
+    fun ids(name: String, value: String?) = header(name, value.orEmpty().split(Regex("\\s+")), "")
+    write("Date: $dateHeader\r\nFrom: ${formatAddress(fromEmail, fromName)}\r\n")
+    header("To", to, ",")
+    header("Cc", cc, ",")
+    if (keepBcc) header("Bcc", bcc, ",")
+    write("Message-ID: $messageId\r\nSubject: ${encodeWord(subject)}\r\n")
+    ids("In-Reply-To", inReplyTo)
+    ids("References", references)
+    write("MIME-Version: 1.0\r\n")
+
+    fun content(bytes: ByteArray, headers: String) {
+        write("$headers\r\nContent-Transfer-Encoding: base64\r\n\r\n")
+        out += Base64.Mime.encodeToByteArray(bytes)
+        write("\r\n")
+    }
     val stamp = messageId.trim('<', '>').substringBefore('@')
-    val alternative = htmlBody?.let {
+    fun words() {
+        val plain = "Content-Type: text/plain; charset=UTF-8"
+        if (htmlBody == null) return content(body.encodeToByteArray(), plain)
         val b = "alt_$stamp"
-        "Content-Type: multipart/alternative; boundary=\"$b\"\r\n\r\n" +
-            "--$b\r\n" + textPart(body, "text/plain") +
-            "--$b\r\n" + textPart(it, "text/html") +
-            "--$b--\r\n"
+        write("Content-Type: multipart/alternative; boundary=\"$b\"\r\n\r\n--$b\r\n")
+        content(body.encodeToByteArray(), plain)
+        write("--$b\r\n")
+        content(htmlBody.encodeToByteArray(), "Content-Type: text/html; charset=UTF-8")
+        write("--$b--\r\n")
     }
     if (attachments.isEmpty()) {
-        sb.append(alternative ?: textPart(body, "text/plain"))
+        words()
     } else {
         val b = "mix_$stamp"
-        sb.append("Content-Type: multipart/mixed; boundary=\"$b\"\r\n\r\n")
-        sb.append("--$b\r\n").append(alternative ?: textPart(body, "text/plain"))
+        write("Content-Type: multipart/mixed; boundary=\"$b\"\r\n\r\n--$b\r\n")
+        words()
         for (a in attachments) {
-            val name = encodeWord(a.filename).replace("\"", "")
-            sb.append("--$b\r\n")
-            sb.append("Content-Type: ${a.mimeType}; name=\"$name\"\r\n")
-            sb.append("Content-Transfer-Encoding: base64\r\n")
-            sb.append("Content-Disposition: attachment; filename=\"$name\"\r\n\r\n")
-            sb.append(base64Lines(a.bytes)).append("\r\n")
+            write("--$b\r\n")
+            content(
+                a.bytes,
+                "Content-Type: ${a.mimeType}; ${fileParam("name", a.filename)}\r\n" +
+                    "Content-Disposition: attachment; ${fileParam("filename", a.filename)}",
+            )
         }
-        sb.append("--$b--\r\n")
+        write("--$b--\r\n")
     }
-    return sb.toString().encodeToByteArray()
+    val message = ByteArray(out.sumOf { it.size })
+    out.fold(0) { at, piece -> piece.copyInto(message, at); at + piece.size }
+    return message
 }

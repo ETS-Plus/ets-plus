@@ -4,3 +4,5 @@
 "widget_progress_about" = "How far along the term is";
 "widget_marks" = "Latest marks";
 "widget_marks_about" = "The newest marks of the term";
+"widget_departures" = "Next departures";
+"widget_departures_about" = "The next departures of your last favourite trip, from where you are";

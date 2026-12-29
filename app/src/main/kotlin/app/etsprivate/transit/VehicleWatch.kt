@@ -1,9 +1,9 @@
 package app.etsprivate.transit
 
-import android.content.Context
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import org.json.JSONObject
+import app.etsprivate.transport.Chrono
+import app.etsprivate.transport.LatLng
+import app.etsprivate.transport.Milestone
+import app.etsprivate.transport.TripStop
 
 fun stopsLeft(stops: List<TripStop>, leg: Milestone): Int? {
     val boarded = leg.departureStopId ?: return null
@@ -17,7 +17,7 @@ fun stopsLeft(stops: List<TripStop>, leg: Milestone): Int? {
     return (getOff - next + 1).coerceAtLeast(0)
 }
 
-class VehicleWatch(private val context: Context) {
+class VehicleWatch {
     var stopsLeft: Int? = null
         private set
 
@@ -38,40 +38,21 @@ class VehicleWatch(private val context: Context) {
         val agency = current.agencyCode ?: return
         val route = current.routeId ?: return
         steps++
-        val client = ChronoClient(context.applicationContext)
         val found = tripId
         if (found == null) {
             val here = rider ?: return
-            val vehicles = withContext(Dispatchers.IO) {
-                runCatching {
-                    client.ensureAuthenticated()
-                    client.vehiclePositions(agency, route)
-                }.getOrDefault(emptyList())
-            }
+            val vehicles = runCatching { Chrono.vehiclePositions(agency, route) }.getOrDefault(emptyList())
             val nearest = vehicles.minByOrNull { distanceMeters(it.point, here) }
                 ?.takeIf { distanceMeters(it.point, here) < SAME_VEHICLE_METERS }
-            log(JSONObject().put("vehicles", vehicles.size).put("nearest", nearest?.tripId ?: JSONObject.NULL)
-                .put("nearestMeters", nearest?.let { distanceMeters(it.point, here) } ?: JSONObject.NULL))
             tripId = nearest?.tripId?.takeIf { it == candidate }
             candidate = nearest?.tripId
             return
         }
         if (steps % 3 != 0 && stopsLeft != null) return
-        val stops = withContext(Dispatchers.IO) {
-            runCatching {
-                client.ensureAuthenticated()
-                client.tripStops(agency, route, found)
-            }.getOrDefault(emptyList())
-        }
+        val stops = runCatching { Chrono.tripStops(agency, route, found) }.getOrDefault(emptyList())
         if (stops.isEmpty()) return
         stopsLeft = stopsLeft(stops, current)
-        log(JSONObject().put("trip", found).put("stops", stops.size).put("stopsLeft", stopsLeft ?: JSONObject.NULL)
-            .put("boardedAt", stops.indexOfFirst { it.stopId == current.departureStopId })
-            .put("next", stops.indexOfFirst { it.countdown != null })
-            .put("count", current.stopCount ?: JSONObject.NULL))
     }
-
-    private fun log(line: JSONObject) = RideLog.placed(line.put("kind", "vehicle"))
 
     private companion object {
         const val SAME_VEHICLE_METERS = 80.0

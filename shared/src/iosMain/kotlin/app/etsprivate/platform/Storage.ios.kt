@@ -3,13 +3,16 @@ package app.etsprivate.platform
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.Foundation.NSCachesDirectory
+import platform.Foundation.NSDate
 import platform.Foundation.NSFileManager
+import platform.Foundation.NSFileModificationDate
 import platform.Foundation.NSString
 import platform.Foundation.NSURL
 import platform.Foundation.NSUTF8StringEncoding
 import platform.Foundation.NSUserDomainMask
 import platform.Foundation.NSApplicationSupportDirectory
 import platform.Foundation.create
+import platform.Foundation.timeIntervalSince1970
 import platform.Foundation.stringByDeletingLastPathComponent
 import platform.Foundation.writeToFile
 
@@ -50,6 +53,14 @@ actual object Storage {
     actual fun delete(path: String) {
         runCatching { fm.removeItemAtPath(path, null) }
     }
+
+    actual fun rename(path: String, to: String) {
+        fm.removeItemAtPath(to, null)
+        fm.moveItemAtPath(path, toPath = to, error = null)
+    }
+
+    actual fun modifiedAt(path: String): Long =
+        (fm.attributesOfItemAtPath(path, null)?.get(NSFileModificationDate) as? NSDate)?.timeIntervalSince1970?.let { (it * 1000).toLong() } ?: 0L
 
     actual fun list(dir: String): List<String> =
         fm.contentsOfDirectoryAtPath(dir, null)?.mapNotNull { it as? String } ?: emptyList()

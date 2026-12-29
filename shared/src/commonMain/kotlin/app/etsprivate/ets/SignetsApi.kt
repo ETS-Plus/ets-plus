@@ -1,5 +1,6 @@
 package app.etsprivate.ets
 
+import app.etsprivate.cache.AuthRequired
 import app.etsprivate.cache.getOrNullDouble
 import app.etsprivate.cache.getOrNullInt
 import app.etsprivate.cache.getOrNullString
@@ -8,8 +9,8 @@ import app.etsprivate.cache.putOrBlank
 import app.etsprivate.demo.DemoState
 import app.etsprivate.json.JSONArray
 import app.etsprivate.json.JSONObject
-import app.etsprivate.platform.debugLog
 import app.etsprivate.platform.httpClient
+import app.etsprivate.time.parseIsoDate
 import app.etsprivate.xml.XmlPullParser
 import io.ktor.client.request.get
 import io.ktor.client.request.header
@@ -17,6 +18,8 @@ import io.ktor.client.statement.bodyAsText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.minus
 
 private const val BASE = "https://etsmobileapi.etsmtl.ca"
 
@@ -65,32 +68,6 @@ fun courseFromJson(o: JSONObject): SignetsCourse = SignetsCourse(
     session = o.getString("session"),
     credits = o.getString("credits"),
     grade = o.getOrNullString("grade"),
-)
-
-data class SignetsScheduleActivity(
-    val courseAcronym: String,
-    val courseTitle: String,
-    val dayOfWeek: Int,
-    val startTime: String,
-    val endTime: String,
-    val activityCode: String,
-    val courseGroup: String = "",
-    val activityName: String = "",
-)
-
-fun SignetsScheduleActivity.toJson(): JSONObject = JSONObject()
-    .put("courseAcronym", courseAcronym).put("courseTitle", courseTitle).put("dayOfWeek", dayOfWeek)
-    .put("startTime", startTime).put("endTime", endTime).put("activityCode", activityCode)
-    .put("courseGroup", courseGroup).put("activityName", activityName)
-fun scheduleActivityFromJson(o: JSONObject): SignetsScheduleActivity = SignetsScheduleActivity(
-    courseAcronym = o.getString("courseAcronym"),
-    courseTitle = o.getString("courseTitle"),
-    dayOfWeek = o.getInt("dayOfWeek"),
-    startTime = o.getString("startTime"),
-    endTime = o.getString("endTime"),
-    activityCode = o.getString("activityCode"),
-    courseGroup = o.getString("courseGroup"),
-    activityName = o.getString("activityName"),
 )
 
 data class SignetsProgram(
@@ -271,7 +248,7 @@ fun courseSummaryFromJson(o: JSONObject): SignetsCourseSummary = SignetsCourseSu
 
 open class SignetsApiException(message: String) : Exception(message)
 
-class SignetsAuthException(message: String) : SignetsApiException(message), app.etsprivate.cache.AuthRequired
+class SignetsAuthException(message: String) : SignetsApiException(message), AuthRequired
 
 class SignetsApi(private val token: String) {
     suspend fun getSessions(): List<SignetsSession> = withContext(Dispatchers.IO) {
@@ -313,23 +290,6 @@ class SignetsApi(private val token: String) {
         }
     }
 
-    suspend fun getSchedule(session: String): List<SignetsScheduleActivity> = withContext(Dispatchers.IO) {
-        DemoState.answers?.let { return@withContext it.schedule() }
-        val path = "/api/Etudiant/listeHoraireEtProf?session=$session"
-        parseElements(request(path), "HoraireActivite").map {
-            SignetsScheduleActivity(
-                courseAcronym = it["sigle"].orEmpty(),
-                courseTitle = it["titreCours"].orEmpty(),
-                dayOfWeek = it["jour"]?.toIntOrNull() ?: 0,
-                startTime = it["heureDebut"].orEmpty(),
-                endTime = it["heureFin"].orEmpty(),
-                activityCode = it["codeActivite"].orEmpty(),
-                courseGroup = it["groupe"].orEmpty(),
-                activityName = it["nomActivite"].orEmpty(),
-            )
-        }
-    }
-
     suspend fun getPrograms(): List<SignetsProgram> = withContext(Dispatchers.IO) {
         DemoState.answers?.let { return@withContext it.programs() }
         parseElements(request("/api/Etudiant/listeProgrammes"), "Programme").map {
@@ -350,7 +310,8 @@ class SignetsApi(private val token: String) {
     suspend fun getActivitiesBetween(session: String, startDate: String, endDate: String): List<SignetsActivityOccurrence> =
         withContext(Dispatchers.IO) {
             DemoState.answers?.let { return@withContext it.activities(startDate, endDate) }
-            val path = "/api/Etudiant/lireHoraireDesSeances?session=$session&dateDebut=$startDate&dateFin=$endDate"
+
+            val path = "/api/Etudiant/lireHoraireDesSeances?session=$session&dateDebut=${dayBefore(startDate)}&dateFin=$endDate"
             parseElements(request(path), "Seance").map {
                 SignetsActivityOccurrence(
                     courseGroup = it["coursGroupe"].orEmpty(),
@@ -360,7 +321,7 @@ class SignetsApi(private val token: String) {
                     start = it["dateDebut"].orEmpty(),
                     end = it["dateFin"].orEmpty(),
                 )
-            }
+            }.filter { it.start.take(10) >= startDate }
         }
 
     suspend fun getReplacedDays(session: String): List<SignetsReplacedDay> = withContext(Dispatchers.IO) {
@@ -383,7 +344,7 @@ class SignetsApi(private val token: String) {
                 SignetsEvaluation(
                     title = it["nom"].orEmpty(),
                     mark = it["note"]?.toCommaDouble(),
-                    outOf = it["corrigeSur"]?.toCommaDouble() ?: 0.0,
+                    outOf = it["corrigeSur"].orEmpty().signetsTotal(),
                     weight = it["ponderation"]?.toCommaDouble() ?: 0.0,
                     passMark = it["moyenne"]?.toCommaDouble(),
                     standardDeviation = it["ecartType"]?.toCommaDouble(),
@@ -444,7 +405,6 @@ class SignetsApi(private val token: String) {
         }
         val body = response.bodyAsText()
         val code = response.status.value
-        debugLog("SignetsApi", "GET $path -> $code: ${body.take(4000)}")
         if (code == 401) throw SignetsAuthException("HTTP 401: $body")
         if (code !in 200..299) throw SignetsApiException("HTTP $code: $body")
         return body
@@ -502,4 +462,9 @@ class SignetsApi(private val token: String) {
     private fun newParser(xml: String) = XmlPullParser(xml)
 }
 
-private fun String.toCommaDouble(): Double? = takeIf { it.isNotBlank() }?.replace(",", ".")?.toDoubleOrNull()
+internal fun dayBefore(iso: String): String = parseIsoDate(iso)?.minus(DatePeriod(days = 1))?.toString() ?: iso
+
+fun String.signetsTotal(): Double = substringBefore('+').toCommaDouble() ?: 0.0
+
+private fun String.toCommaDouble(): Double? =
+    filterNot { it.isWhitespace() || it == '\u00A0' || it == '\u202F' || it == '%' }.replace(",", ".").toDoubleOrNull()

@@ -23,6 +23,11 @@ class MarksFormatTest {
 
     @Test fun nothingToShowStaysBlank() {
         assertEquals("—", formatMark(null, 10.0, asPercent = true, Locale.US))
-        assertEquals("—", formatMark(8.0, 0.0, asPercent = false, Locale.US))
+        assertEquals("—", formatMark(null, 0.0, asPercent = false, Locale.US))
+    }
+
+    @Test fun aMarkWithoutItsTotalIsStillShown() {
+        assertEquals("8", formatMark(8.0, 0.0, asPercent = false, Locale.US))
+        assertEquals("8.5", formatMark(8.5, 0.0, asPercent = true, Locale.US))
     }
 }

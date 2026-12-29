@@ -1,6 +1,7 @@
 package app.etsprivate.ets
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Accessibility
 import androidx.compose.material.icons.outlined.Architecture
 import androidx.compose.material.icons.outlined.AttachMoney
@@ -48,8 +49,8 @@ import androidx.compose.material.icons.outlined.Thermostat
 import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.material.icons.outlined.WaterDrop
 import androidx.compose.material.icons.outlined.Work
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.ui.graphics.vector.ImageVector
+import app.etsprivate.platform.plainText
 
 object CourseIcons {
     private val icons: Map<String, ImageVector> by lazy {
@@ -173,7 +174,7 @@ object CourseIcons {
     }
 
     private fun plain(text: String): String =
-        app.etsprivate.platform.plainText(text)
+        plainText(text)
 
     fun guess(title: String): String? {
         val t = plain(title)

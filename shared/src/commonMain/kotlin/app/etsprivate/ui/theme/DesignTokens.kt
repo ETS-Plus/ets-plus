@@ -49,14 +49,17 @@ object Spacing {
     val oneHalf = 16.dp
     val double = 24.dp
     val triple = 32.dp
-    val quadruple = 40.dp
 }
 
 object AppShapes {
-    val extraSmall = RoundedCornerShape(4.dp)
     val small = RoundedCornerShape(8.dp)
     val medium = RoundedCornerShape(12.dp)
     val large = RoundedCornerShape(16.dp)
+
+    val card = RoundedCornerShape(24.dp)
+    val dialog = RoundedCornerShape(28.dp)
+
+    val sheet = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
 }
 
 val MaterialTheme.semantic: SemanticColors

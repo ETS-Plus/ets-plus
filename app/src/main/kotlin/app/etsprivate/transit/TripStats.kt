@@ -1,6 +1,7 @@
 package app.etsprivate.transit
 
 import android.content.Context
+import app.etsprivate.platform.prefs
 
 object TripStats {
     private const val PREFS = "transit_stats"
@@ -13,12 +14,12 @@ object TripStats {
 
     fun record(context: Context, wasLate: Boolean) {
         val key = if (wasLate) KEY_LATE else KEY_ON_TIME
-        prefs(context).edit().putInt(key, prefs(context).getInt(key, 0) + 1).apply()
+        prefs(context).putInt(key, prefs(context).getInt(key, 0) + 1)
     }
 
     fun clear(context: Context) {
-        prefs(context).edit().clear().apply()
+        prefs(context).clear()
     }
 
-    private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs(context: Context) = context.prefs(PREFS)
 }

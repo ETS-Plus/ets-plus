@@ -3,18 +3,29 @@ package app.etsprivate.update
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.provider.Settings
+import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.FileProvider
 import app.etsprivate.BuildConfig
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import org.json.JSONObject
-import java.io.File
-import java.util.concurrent.TimeUnit
+import app.etsprivate.json.JSONObject
+import app.etsprivate.cache.mapObjects
+import app.etsprivate.platform.httpClient
+import app.etsprivate.platform.prefs
+import io.ktor.client.plugins.timeout
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.request.prepareGet
+import io.ktor.client.statement.bodyAsChannel
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.contentLength
+import io.ktor.http.isSuccess
+import io.ktor.utils.io.readAvailable
 
 object AppUpdate {
     private const val PREFS = "update"
@@ -45,36 +56,30 @@ object AppUpdate {
 
     private const val RELEASES = "https://api.github.com/repos/ETS-Plus/ets-plus/releases/latest"
 
-    val configured: Boolean get() = true
-
     val installedVersion: String get() = BuildConfig.VERSION_NAME
 
-    private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-
-    private val client = OkHttpClient.Builder()
-        .callTimeout(10, TimeUnit.MINUTES)
-        .build()
+    private fun prefs(context: Context) = context.prefs(PREFS)
 
     fun markSeen(context: Context) {
         val version = latest?.version ?: return
         seenVersion = version
-        prefs(context).edit().putString(KEY_SEEN, version).apply()
+        prefs(context).putString(KEY_SEEN, version)
     }
 
     fun dismiss(context: Context) {
         val version = latest?.version ?: return
         dismissedVersion = version
-        prefs(context).edit().putString(KEY_DISMISSED, version).apply()
+        prefs(context).putString(KEY_DISMISSED, version)
     }
 
     suspend fun check(context: Context) {
-        if (!configured || checking || app.etsprivate.BuildConfig.STORE_BUILD) return
+        if (checking || BuildConfig.STORE_BUILD) return
         dismissedVersion = prefs(context).getString(KEY_DISMISSED, null)
         seenVersion = prefs(context).getString(KEY_SEEN, null)
         checking = true
         failed = false
         try {
-            val release = withContext(Dispatchers.IO) { newestRelease(context) }
+            val release = newestRelease()
 
             latest = release?.takeIf { isNewer(it.version, installedVersion) }
         } catch (e: Exception) {
@@ -84,28 +89,21 @@ object AppUpdate {
         }
     }
 
-    private fun newestRelease(context: Context): Release? {
-        val request = Request.Builder()
-            .url(RELEASES)
-            .header("Accept", "application/vnd.github+json")
-            .header("X-GitHub-Api-Version", "2022-11-28")
-            .build()
-        client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) return null
-            val json = JSONObject(response.body?.string().orEmpty())
-            val assets = json.optJSONArray("assets") ?: return null
-            for (index in 0 until assets.length()) {
-                val asset = assets.getJSONObject(index)
-                if (!asset.optString("name").endsWith(".apk")) continue
-                return Release(
-                    version = json.optString("tag_name").removePrefix("v"),
-                    notes = json.optString("body").trim(),
-                    assetUrl = asset.optString("browser_download_url"),
-                    bytes = asset.optLong("size"),
-                )
-            }
-            return null
+    private suspend fun newestRelease(): Release? {
+        val response = httpClient.get(RELEASES) {
+            header("Accept", "application/vnd.github+json")
+            header("X-GitHub-Api-Version", "2022-11-28")
         }
+        if (!response.status.isSuccess()) return null
+        val json = JSONObject(response.bodyAsText())
+        val asset = json.optJSONArray("assets")?.mapObjects { it }
+            ?.firstOrNull { it.optString("name").endsWith(".apk") } ?: return null
+        return Release(
+            version = json.optString("tag_name").removePrefix("v"),
+            notes = json.optString("body").trim(),
+            assetUrl = asset.optString("browser_download_url"),
+            bytes = asset.optLong("size"),
+        )
     }
 
     var downloadFailed by mutableStateOf(false)
@@ -126,7 +124,7 @@ object AppUpdate {
             val downloaded = try {
                 withContext(Dispatchers.IO) { download(context, release) }
             } catch (e: Exception) {
-                android.util.Log.i("AppUpdate", "download failed: $e")
+                Log.i("AppUpdate", "download failed: $e")
                 null
             }
             progress = null
@@ -141,36 +139,33 @@ object AppUpdate {
         return install(context, file)
     }
 
-    private fun download(context: Context, release: Release): File {
-        val request = Request.Builder().url(release.assetUrl).build()
-        client.newCall(request).execute().use { response ->
-            val body = response.body ?: throw IllegalStateException("no body")
-            if (!response.isSuccessful) throw IllegalStateException("http ${response.code}")
-            val directory = File(context.cacheDir, "update").apply { mkdirs() }
-            val file = File(directory, "update.apk")
-            val total = if (release.bytes > 0) release.bytes else body.contentLength()
+    private suspend fun download(context: Context, release: Release): File =
+        httpClient.prepareGet(release.assetUrl) {
+            timeout { requestTimeoutMillis = 10 * 60_000L }
+        }.execute { response ->
+            check(response.status.isSuccess()) { "http ${response.status.value}" }
+            val file = File(File(context.cacheDir, "update").apply { mkdirs() }, "update.apk")
+            val total = if (release.bytes > 0) release.bytes else response.contentLength() ?: 0L
+            val body = response.bodyAsChannel()
+            val buffer = ByteArray(64 * 1024)
             var read = 0L
-            body.byteStream().use { input ->
-                file.outputStream().use { output ->
-                    val buffer = ByteArray(64 * 1024)
-                    while (true) {
-                        val count = input.read(buffer)
-                        if (count <= 0) break
-                        output.write(buffer, 0, count)
-                        read += count
-                        if (total > 0) progress = (read.toFloat() / total).coerceIn(0f, 1f)
-                    }
+            file.outputStream().use { output ->
+                while (true) {
+                    val count = body.readAvailable(buffer)
+                    if (count < 0) break
+                    output.write(buffer, 0, count)
+                    read += count
+                    if (total > 0) progress = (read.toFloat() / total).coerceIn(0f, 1f)
                 }
             }
-            return file
+            file
         }
-    }
 
     private fun install(context: Context, file: File): Boolean {
         if (!context.packageManager.canRequestPackageInstalls()) {
             needsPermission = true
             context.startActivity(
-                Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES)
+                Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES)
                     .setData(Uri.parse("package:${context.packageName}"))
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             )

@@ -12,4 +12,13 @@ class FormatStringTest {
         assertEquals("50%", formatString("%d%%", 50))
         assertEquals("x y", formatString("%s %s", "x", "y"))
     }
+
+    @Test
+    fun decimals() {
+        assertEquals("13.2", fixed(13.21, 1, comma = false))
+        assertEquals("2,0", fixed(1.96, 1, comma = true))
+        assertEquals("-0.05", fixed(-0.05, 2, comma = false))
+        assertEquals("0.0", fixed(-0.01, 1, comma = false))
+        assertEquals("3", fixed(2.6, 0, comma = false))
+    }
 }

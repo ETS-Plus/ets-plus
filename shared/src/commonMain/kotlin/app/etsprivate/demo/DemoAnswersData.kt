@@ -1,5 +1,7 @@
 package app.etsprivate.demo
 
+import app.etsprivate.compat.time.DayOfWeek
+import app.etsprivate.compat.time.LocalDate
 import app.etsprivate.ets.SharedSchedule
 import app.etsprivate.ets.SignetsActivityOccurrence
 import app.etsprivate.ets.SignetsCourse
@@ -8,21 +10,19 @@ import app.etsprivate.ets.SignetsCourseSummary
 import app.etsprivate.ets.SignetsEvaluation
 import app.etsprivate.ets.SignetsProfile
 import app.etsprivate.ets.SignetsProgram
-import app.etsprivate.ets.SignetsScheduleActivity
 import app.etsprivate.ets.SignetsSession
 import app.etsprivate.ets.SignetsTeacher
 import app.etsprivate.ets.sharedClassesOf
 import app.etsprivate.ets.toJson
+import app.etsprivate.json.JSONArray
+import app.etsprivate.json.JSONObject
 import app.etsprivate.mail.MailAddress
 import app.etsprivate.mail.MailAttachment
 import app.etsprivate.mail.MailBody
 import app.etsprivate.mail.MailFolderInfo
 import app.etsprivate.mail.MailFolderRole
 import app.etsprivate.mail.MailMessage
-import app.etsprivate.json.JSONArray
-import app.etsprivate.json.JSONObject
-import app.etsprivate.compat.time.DayOfWeek
-import app.etsprivate.compat.time.LocalDate
+import app.etsprivate.time.nowMillis
 
 object DemoAnswersData : DemoAnswers {
     override val email = "camille.tremblay.1@ens.etsmtl.ca"
@@ -100,10 +100,6 @@ object DemoAnswersData : DemoAnswers {
     override fun programs() = listOf(
         SignetsProgram("Baccalauréat en génie logiciel", "7084", "3,62", "39", "54", "13", "0", "2", "actif"),
     )
-
-    override fun schedule() = mine.map {
-        SignetsScheduleActivity(it.group.substringBefore('-'), it.title, it.day.value, it.start, it.end, it.kind, it.group.substringAfter('-'), it.kind)
-    }
 
     override fun activities(startDate: String, endDate: String) =
         occurrences(mine, LocalDate.parse(startDate.take(10)), LocalDate.parse(endDate.take(10)))
@@ -196,7 +192,7 @@ object DemoAnswersData : DemoAnswers {
 
     override fun messages(folder: String): List<MailMessage> {
         if (folder != "INBOX") return emptyList()
-        val now = app.etsprivate.time.nowMillis()
+        val now = nowMillis()
         return inbox.map { MailMessage(it.uid, it.subject, it.name, now - it.hoursAgo * 3_600_000, it.read, it.attachment != null, it.address) }
     }
 
@@ -216,7 +212,7 @@ object DemoAnswersData : DemoAnswers {
     }
 
     fun classmates(): String {
-        val now = app.etsprivate.time.nowMillis()
+        val now = nowMillis()
         fun person(name: String, address: String, slots: List<Slot>) = JSONObject()
             .put("email", address)
             .put("name", name)

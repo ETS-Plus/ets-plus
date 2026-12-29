@@ -1,9 +1,13 @@
 package app.etsprivate.widget
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.Typeface
+import android.text.TextPaint
+import android.util.TypedValue
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidPath
@@ -13,6 +17,7 @@ import androidx.compose.ui.graphics.vector.VectorGroup
 import androidx.compose.ui.graphics.vector.VectorNode
 import androidx.compose.ui.graphics.vector.VectorPath
 import androidx.compose.ui.graphics.vector.toPath
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.ColorFilter
@@ -36,7 +41,7 @@ import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 
 @Composable
-internal fun WidgetHeader(text: String, end: androidx.compose.ui.unit.Dp = 0.dp) {
+internal fun WidgetHeader(text: String, end: Dp = 0.dp) {
     Text(
         text,
         style = TextStyle(color = GlanceTheme.colors.primary, fontWeight = FontWeight.Medium, fontSize = 15.sp),
@@ -45,11 +50,11 @@ internal fun WidgetHeader(text: String, end: androidx.compose.ui.unit.Dp = 0.dp)
     )
 }
 
-internal fun textWidth(context: android.content.Context, text: String, sp: Float, medium: Boolean = false): Float {
+internal fun textWidth(context: Context, text: String, sp: Float, medium: Boolean = false): Float {
     val metrics = context.resources.displayMetrics
-    val paint = android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-        textSize = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, sp, metrics)
-        typeface = android.graphics.Typeface.create(if (medium) "sans-serif-medium" else "sans-serif", android.graphics.Typeface.NORMAL)
+    val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, metrics)
+        typeface = Typeface.create(if (medium) "sans-serif-medium" else "sans-serif", Typeface.NORMAL)
     }
     return paint.measureText(text) / metrics.density
 }

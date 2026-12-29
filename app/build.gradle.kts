@@ -7,7 +7,9 @@ plugins {
 
 android {
     namespace = "app.etsprivate"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         ndk { abiFilters += listOf("arm64-v8a") }
@@ -15,8 +17,8 @@ android {
         minSdk = 26
         targetSdk = 37
 
-        versionCode = 10102
-        versionName = "1.1.2"
+        versionCode = 10103
+        versionName = "1.1.3"
     }
 
     fun key(name: String) = File(System.getProperty("user.home"), ".android/$name.properties").takeIf { it.exists() }
@@ -56,37 +58,40 @@ android {
     testOptions {
         unitTests.isReturnDefaultValues = true
         unitTests.isIncludeAndroidResources = true
+        unitTests.all {
+            it.systemProperty("shots", project.findProperty("shots")?.toString() ?: "")
+            it.maxParallelForks = 3
+
+            if (project.hasProperty("shots")) it.setForkEvery(1)
+        }
     }
 
     buildFeatures {
         compose = true
         buildConfig = true
     }
-
-    packaging {
-        resources.excludes.add("META-INF/NOTICE.md")
-        resources.excludes.add("META-INF/LICENSE.md")
-    }
 }
 
 dependencies {
-    val composeBom = platform("androidx.compose:compose-bom:2026.05.01")
+    val composeBom = platform("androidx.compose:compose-bom:2026.12.00")
     implementation(project(":shared"))
     implementation(composeBom)
 
-    implementation("org.maplibre.gl:android-sdk:13.6.1")
-    implementation("com.google.android.material:material:1.12.0")
+    implementation("org.maplibre.gl:android-sdk:13.8.1")
+    implementation("com.google.android.material:material:1.14.0")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
     testImplementation(composeBom)
-    testImplementation("org.robolectric:robolectric:4.16")
+    testImplementation("org.robolectric:robolectric:4.18.1")
+
+    testImplementation("org.jetbrains.kotlinx:kotlinx-datetime:0.9.1")
     testImplementation("androidx.compose.ui:ui-test-junit4")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 
-    implementation("androidx.core:core-ktx:1.15.0")
-    implementation("androidx.activity:activity-compose:1.13.0")
-    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.10.0")
+    implementation("androidx.core:core-ktx:1.20.0")
+    implementation("androidx.activity:activity-compose:1.13.1")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.11.1")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.material3:material3")
@@ -94,26 +99,16 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling")
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
-    implementation("com.squareup.okhttp3:okhttp:5.5.0")
     implementation("androidx.security:security-crypto:1.1.0")
-    implementation("androidx.work:work-runtime-ktx:2.10.0")
+    implementation("androidx.work:work-runtime-ktx:2.12.0")
 
-    implementation("androidx.glance:glance-appwidget:1.1.1")
+    implementation("androidx.glance:glance-appwidget:1.2.0")
 
-    implementation("androidx.webkit:webkit:1.12.1")
-
-    implementation("com.sun.mail:android-mail:1.6.7")
-    implementation("com.sun.mail:android-activation:1.6.7")
+    implementation("androidx.webkit:webkit:1.18.0")
 }
 
-tasks.register<Jar>("pluginApi") {
-    dependsOn("compileGithubReleaseKotlin", "compileGithubReleaseJavaWithJavac", ":shared:compileAndroidMain")
-    archiveFileName.set("ets-plus-api.jar")
-    destinationDirectory.set(layout.buildDirectory.dir("outputs/api"))
-    from(layout.buildDirectory.dir("intermediates/built_in_kotlinc/githubRelease/compileGithubReleaseKotlin/classes"))
-    from(layout.buildDirectory.dir("intermediates/javac/githubRelease/compileGithubReleaseJavaWithJavac/classes"))
-
-    from(project(":shared").layout.buildDirectory.dir("classes/kotlin/android/main"))
-
-    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+tasks.withType<Test>().configureEach {
+    val live = project.findProperty("chronoLive") != null
+    systemProperty("chrono.live", live.toString())
+    if (live) testLogging.showStandardStreams = true
 }

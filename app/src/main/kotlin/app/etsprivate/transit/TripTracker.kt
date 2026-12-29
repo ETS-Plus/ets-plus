@@ -3,6 +3,10 @@ package app.etsprivate.transit
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
+import app.etsprivate.transport.LatLng
+import app.etsprivate.transport.Milestone
+import app.etsprivate.transport.Itinerary
+import app.etsprivate.transport.decodePolyline
 
 data class TripPoint(val legIndex: Int, val alongMeters: Double, val estimated: Boolean)
 
@@ -40,9 +44,6 @@ enum class TrackMode {
 data class TrackState(
     val point: TripPoint?,
     val mode: TrackMode,
-    val why: String,
-
-    val offLine: Double?,
 
     val travelled: Double,
 
@@ -88,12 +89,10 @@ class TripTracker(legs: List<TrackedLeg>) {
     }
 
     private var mode = TrackMode.WAITING
-    private var why = "no-fix"
     private var segment = 0
     private var leg = 0
     private var along = 0.0
     private var estimated = false
-    private var offLine: Double? = null
 
     private var lastGood: LatLng? = null
     private var lastGoodAt = 0L
@@ -120,8 +119,6 @@ class TripTracker(legs: List<TrackedLeg>) {
         get() = TrackState(
             point = if (mode == TrackMode.WAITING || legs.isEmpty()) null else TripPoint(leg, along, estimated),
             mode = mode,
-            why = why,
-            offLine = offLine,
             travelled = travelled(),
             stationsCounted = stationsCounted,
             railStation = if (legs.isNotEmpty() && legs[leg].isRail && legs[leg].stations.isNotEmpty()) railStation else null,
@@ -157,7 +154,6 @@ class TripTracker(legs: List<TrackedLeg>) {
             accuracy,
             moving,
         )
-        offLine = match?.off ?: nearestOff(position)
 
         if (match == null) {
             if (!gotOff(position, fix.speed, now) && !ownWay(position, now)) movingAway(position, fix.speed)
@@ -170,7 +166,6 @@ class TripTracker(legs: List<TrackedLeg>) {
         if (!legs[leg].isTransit) bestToEnd = min(bestToEnd, distanceMeters(position, legs[leg].points.last()))
 
         if (!estimated && mode != TrackMode.WAITING && match.travelled < travelled()) {
-            why = "held"
             return
         }
 
@@ -198,7 +193,6 @@ class TripTracker(legs: List<TrackedLeg>) {
             legs[leg].isRail && mode == TrackMode.UNDERGROUND && fix.provider != "gps" -> TrackMode.UNDERGROUND
             else -> TrackMode.ON_ROUTE
         }
-        why = "on-line"
 
         val rail = legs[leg]
         if (rail.isRail && rail.stations.isNotEmpty()) {
@@ -209,7 +203,6 @@ class TripTracker(legs: List<TrackedLeg>) {
                 if (station != railStation || railMoving) railSince = now
                 railStation = station
                 railMoving = false
-                why = "at-station"
             }
         }
     }
@@ -306,7 +299,6 @@ class TripTracker(legs: List<TrackedLeg>) {
         segment = segmentAt(legStart[leg] + along)
         estimated = false
         mode = if (leg == legs.lastIndex && toEnd <= ARRIVED_METERS) TrackMode.FINISHED else TrackMode.ON_ROUTE
-        why = "own-way"
         return true
     }
 
@@ -326,7 +318,6 @@ class TripTracker(legs: List<TrackedLeg>) {
         stationsCounted = 0
         estimated = false
         mode = TrackMode.ON_ROUTE
-        why = "got-off"
         moveAway = 0
         lastAwayDistance = 0.0
         lastGoodAt = now
@@ -340,9 +331,6 @@ class TripTracker(legs: List<TrackedLeg>) {
         val alongInLeg = s.startInLeg + s.length * fraction
         return Match(index, s.leg, alongInLeg, legStart[s.leg] + alongInLeg, distanceMeters(point, position))
     }
-
-    private fun nearestOff(position: LatLng): Double? =
-        if (segments.isEmpty()) null else segments.indices.minOf { project(it, position).off }
 
     private fun segmentAt(travelled: Double): Int {
         val index = segments.indexOfFirst { legStart[it.leg] + it.startInLeg + it.length >= travelled }
@@ -372,7 +360,6 @@ class TripTracker(legs: List<TrackedLeg>) {
         lastAwayDistance = distance
         if (moveAway > OFF_ROUTE_COUNT) {
             mode = TrackMode.OFF_ROUTE
-            why = "off-route"
             pendingJump = null
         }
     }
@@ -402,7 +389,6 @@ class TripTracker(legs: List<TrackedLeg>) {
                     if (byClock > along) along = byClock
                     segment = segmentAt(legStart[leg] + along)
                     estimated = true
-                    why = "timetable"
                 }
             }
         }
@@ -417,7 +403,6 @@ class TripTracker(legs: List<TrackedLeg>) {
         boardRail(leg, along, at)
         estimated = true
         mode = TrackMode.UNDERGROUND
-        why = "entered-station"
     }
 
     private fun placeUnderground(now: Long) {
@@ -431,20 +416,17 @@ class TripTracker(legs: List<TrackedLeg>) {
         }
         if (stations.size < 2) {
             if (!railMoving) {
-                why = "waiting-for-train"
                 return
             }
             val span = legSpanMs(rail).takeIf { it > 0 } ?: (rail.length / TRAIN_SPEED_MPS * 1000).toLong()
             val byClock = rail.length * (max(0L, now - railSince).toDouble() / span).coerceAtMost(NEARLY_THERE)
             if (byClock > along) along = byClock
             segment = segmentAt(legStart[leg] + along)
-            why = "clock-from-departure"
             return
         }
         if (!railMoving) {
             along = stations[railStation]
             segment = segmentAt(legStart[leg] + along)
-            why = if (railStation == 0) "waiting-for-train" else "at-station"
             return
         }
 
@@ -459,10 +441,8 @@ class TripTracker(legs: List<TrackedLeg>) {
             railMoving = false
             railSince = railSince + stretch
             along = to
-            why = "arrived-by-clock"
         } else {
             along = max(along, from + (to - from) * (elapsed.toDouble() / stretch).coerceIn(0.0, NEARLY_THERE))
-            why = "between-stations"
         }
         segment = segmentAt(legStart[leg] + along)
     }
@@ -535,7 +515,6 @@ class TripTracker(legs: List<TrackedLeg>) {
             if (mode == TrackMode.UNDERGROUND) {
                 along = max(along, stations[railStation])
                 segment = segmentAt(legStart[leg] + along)
-                why = "stopped-at-station"
             }
         }
     }

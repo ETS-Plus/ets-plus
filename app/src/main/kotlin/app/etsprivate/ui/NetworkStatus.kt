@@ -1,6 +1,5 @@
 package app.etsprivate.ui
 
-import androidx.compose.material.icons.outlined.WifiOff
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -14,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.WifiOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -26,9 +26,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import app.etsprivate.R
+import app.etsprivate.res.R
+import app.etsprivate.res.stringResource
+import app.etsprivate.ui.theme.Spacing
 import kotlinx.coroutines.delay
 
 @Suppress("DEPRECATION")
@@ -79,7 +80,7 @@ fun OfflineBanner(offline: Boolean, modifier: Modifier = Modifier) {
                 .fillMaxWidth()
                 .background(MaterialTheme.colorScheme.errorContainer)
                 .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 6.dp),
+                .padding(horizontal = Spacing.oneHalf, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
@@ -92,7 +93,7 @@ fun OfflineBanner(offline: Boolean, modifier: Modifier = Modifier) {
                 stringResource(R.string.offline_banner),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onErrorContainer,
-                modifier = Modifier.padding(start = 8.dp),
+                modifier = Modifier.padding(start = Spacing.half),
             )
         }
     }

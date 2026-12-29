@@ -4,3 +4,5 @@
 "widget_progress_about" = "Où en est la session";
 "widget_marks" = "Dernières notes";
 "widget_marks_about" = "Les notes les plus récentes de la session";
+"widget_departures" = "Prochains départs";
+"widget_departures_about" = "Les prochains départs de votre dernier trajet favori, à partir de là où vous êtes";

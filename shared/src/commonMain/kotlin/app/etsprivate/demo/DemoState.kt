@@ -6,11 +6,12 @@ import app.etsprivate.ets.SignetsCourseHoraire
 import app.etsprivate.ets.SignetsCourseSummary
 import app.etsprivate.ets.SignetsProfile
 import app.etsprivate.ets.SignetsProgram
-import app.etsprivate.ets.SignetsScheduleActivity
 import app.etsprivate.ets.SignetsSession
 import app.etsprivate.mail.MailBody
 import app.etsprivate.mail.MailFolderInfo
 import app.etsprivate.mail.MailMessage
+import app.etsprivate.platform.PlatformContext
+import kotlin.concurrent.Volatile
 
 interface DemoAnswers {
     val email: String
@@ -18,7 +19,6 @@ interface DemoAnswers {
     fun profile(): SignetsProfile
     fun courses(): List<SignetsCourse>
     fun programs(): List<SignetsProgram>
-    fun schedule(): List<SignetsScheduleActivity>
     fun activities(startDate: String, endDate: String): List<SignetsActivityOccurrence>
     fun summary(acronym: String): SignetsCourseSummary?
     fun horaire(prefix: String): List<SignetsCourseHoraire>
@@ -29,12 +29,12 @@ interface DemoAnswers {
 }
 
 object DemoState {
-    @kotlin.concurrent.Volatile
+    @Volatile
     var answers: DemoAnswers? = null
 
     var available: Boolean = false
 
-    var start: ((app.etsprivate.platform.PlatformContext) -> Unit)? = null
+    var start: ((PlatformContext) -> Unit)? = null
 
-    var stop: ((app.etsprivate.platform.PlatformContext) -> Unit)? = null
+    var stop: ((PlatformContext) -> Unit)? = null
 }

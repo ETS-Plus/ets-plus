@@ -1,23 +1,28 @@
 package app.etsprivate.ets
 
-import app.etsprivate.platform.PlatformContext as Context
-import app.etsprivate.platform.prefs
-import app.etsprivate.platform.edit
-import app.etsprivate.platform.debugLog
-import kotlinx.coroutines.IO
-import app.etsprivate.res.Strings
-import app.etsprivate.platform.formatString
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import app.etsprivate.auth.MicrosoftOAuth
 import app.etsprivate.auth.TokenStore
+import app.etsprivate.cache.TextCache
+import app.etsprivate.json.JSONArray
+import app.etsprivate.json.JSONObject
+import app.etsprivate.mail.MAIL_ACCOUNT
 import app.etsprivate.mail.OutgoingAttachment
 import app.etsprivate.mail.OutlookImap
 import app.etsprivate.mail.OutlookSmtp
+import app.etsprivate.platform.PlatformContext as Context
+import app.etsprivate.platform.debugLog
+import app.etsprivate.platform.formatString
+import app.etsprivate.platform.prefs
+import app.etsprivate.res.Strings
+import app.etsprivate.settings.StudentName
+import app.etsprivate.time.nowMillis
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
-import app.etsprivate.json.JSONArray
-import app.etsprivate.json.JSONObject
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
+import kotlinx.datetime.DayOfWeek
 
 data class LinkedPerson(
     val email: String,
@@ -34,8 +39,6 @@ object ScheduleShares {
     private const val PREFS = "schedule_shares"
     private const val KEY_PEOPLE = "people"
     private const val KEY_SCANNED = "scanned_uid"
-    private const val MAIL_ACCOUNT = "mail"
-
     fun people(context: Context): List<LinkedPerson> =
         runCatching {
             val array = JSONArray(prefs(context).getString(KEY_PEOPLE, "[]") ?: "[]")
@@ -51,7 +54,7 @@ object ScheduleShares {
             }
         }.getOrDefault(emptyList())
 
-    var revision by androidx.compose.runtime.mutableIntStateOf(0)
+    var revision by mutableIntStateOf(0)
         private set
 
     private fun save(context: Context, people: List<LinkedPerson>) {
@@ -66,9 +69,11 @@ object ScheduleShares {
                     .put("sent", p.sentFingerprint ?: ""),
             )
         }
-        prefs(context).edit().putString(KEY_PEOPLE, array.toString()).apply()
+        prefs(context).putString(KEY_PEOPLE, array.toString())
         revision++
     }
+
+    fun forgetMailbox(context: Context) = prefs(context).remove(KEY_SCANNED)
 
     fun mailReady(context: Context): Boolean = TokenStore.load(context, MAIL_ACCOUNT)?.email != null
 
@@ -77,7 +82,7 @@ object ScheduleShares {
         val (highest, files) = withMail(context) { email, token ->
             OutlookImap.findFiles(email, token, SHARED_SCHEDULE_FILE, scanned)
         } ?: return@withContext emptyList()
-        prefs(context).edit().putLong(KEY_SCANNED, highest).apply()
+        prefs(context).putLong(KEY_SCANNED, highest)
         val mine = TokenStore.load(context, MAIL_ACCOUNT)?.email?.lowercase()
         val people = people(context).toMutableList()
         val changed = mutableListOf<LinkedPerson>()
@@ -85,7 +90,7 @@ object ScheduleShares {
             val schedule = sharedScheduleFromJson(file.text) ?: return@forEach
 
             if (schedule.email != file.from || schedule.email == mine) {
-                debugLog("ScheduleShare", "ignored a schedule naming ${schedule.email} from ${file.from}")
+                debugLog("ScheduleShare", "ignored a schedule not sent by the address it names")
                 return@forEach
             }
             val index = people.indexOfFirst { it.email == schedule.email }
@@ -137,9 +142,9 @@ object ScheduleShares {
         val key = sessionActivitiesKey(session)
         val occurrences = runCatching {
             api.getActivitiesBetween(session.shortName, session.startDate.take(10), session.endDate.take(10))
-                .also { if (it.isNotEmpty()) app.etsprivate.cache.DiskCache.write(context, key, JSONArray(it.map { o -> o.toJson() }).toString()) }
+                .also { if (it.isNotEmpty()) TextCache.write(key, JSONArray(it.map { o -> o.toJson() }).toString()) }
         }.getOrNull()
-            ?: app.etsprivate.cache.DiskCache.read(context, key)
+            ?: TextCache.read(key)
                 ?.let { json -> runCatching { JSONArray(json).let { a -> (0 until a.length()).map { activityFromJson(a.getJSONObject(it)) } } }.getOrNull() }
             ?: return null
         val classes = sharedClassesOf(occurrences)
@@ -147,16 +152,11 @@ object ScheduleShares {
         val profile = runCatching { api.getProfile() }.getOrNull()
 
         val email = TokenStore.load(context, MAIL_ACCOUNT)?.email?.lowercase().orEmpty()
-        profile?.let { app.etsprivate.settings.StudentName.rememberReal(context, it.firstName, it.lastName) }
+        profile?.let { StudentName.rememberReal(context, it.firstName, it.lastName) }
 
-        val name = app.etsprivate.settings.StudentName.outgoing(context)
+        val name = StudentName.outgoing(context)
             ?: email.substringBefore('@').ifBlank { "?" }
-        debugLog(
-            "ScheduleShare",
-            "my term ${session.shortName}: ${classes.size} classes, ${classes.first().date} to ${classes.last().date}, " +
-                "a week: " + typicalWeek(classes).values.flatten().joinToString { "${it.weekday} ${it.start}-${it.end} ${it.acronym}-${it.group} ${it.kind}" },
-        )
-        return SharedSchedule(name, email, session.name, app.etsprivate.time.nowMillis(), classes, datedEvaluations(context, session.shortName))
+        return SharedSchedule(name, email, session.name, nowMillis(), classes, datedEvaluations(context, session.shortName))
     }
 
     private fun fingerprint(week: SharedSchedule) =
@@ -185,7 +185,7 @@ object ScheduleShares {
         val sent = withMail(context) { email, token ->
             OutlookSmtp.send(
                 fromEmail = email,
-                fromName = app.etsprivate.settings.StudentName.outgoing(context),
+                fromName = StudentName.outgoing(context),
                 accessToken = token,
                 to = listOf(to),
                 cc = emptyList(),
@@ -196,7 +196,7 @@ object ScheduleShares {
             )
             true
         }
-        debugLog("ScheduleShare", "sent to $to: ${sent == true}")
+        debugLog("ScheduleShare", "sent: ${sent == true}")
         return sent == true
     }
 
@@ -222,5 +222,5 @@ object ScheduleShares {
 }
 
 fun dayName(day: Int, french: Boolean): String =
-    runCatching { app.etsprivate.time.dayName(kotlinx.datetime.DayOfWeek.entries[day - 1], french).replaceFirstChar { it.titlecase() } }
+    runCatching { app.etsprivate.time.dayName(DayOfWeek.entries[day - 1], french).replaceFirstChar { it.titlecase() } }
         .getOrDefault(day.toString())

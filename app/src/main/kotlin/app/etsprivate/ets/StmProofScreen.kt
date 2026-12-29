@@ -1,9 +1,8 @@
 package app.etsprivate.ets
 
-import androidx.compose.ui.unit.dp
-import androidx.compose.material.icons.outlined.Refresh
 import android.annotation.SuppressLint
-import android.webkit.CookieManager
+import android.content.Context
+import android.util.Log
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
@@ -11,7 +10,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,20 +27,28 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
-import app.etsprivate.R
+import app.etsprivate.json.JSONObject
+import app.etsprivate.res.R
+import app.etsprivate.res.getString
+import app.etsprivate.res.stringResource
 import app.etsprivate.ui.AppTopBar
 import app.etsprivate.ui.FullScreenLoading
 import app.etsprivate.ui.PdfView
 import app.etsprivate.ui.theme.Spacing
-import androidx.compose.foundation.layout.padding
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import java.io.File
+import java.time.LocalDate
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import app.etsprivate.json.JSONObject
-import java.net.URLEncoder
-import java.net.HttpURLConnection
+import app.etsprivate.ui.fetchAsPage
+import io.ktor.client.request.forms.FormDataContent
+import io.ktor.client.request.header
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.readRawBytes
+import io.ktor.http.HttpMethod
+import io.ktor.http.isSuccess
+import io.ktor.http.parameters
 import java.net.URL
 
 @SuppressLint("SetJavaScriptEnabled")
@@ -45,7 +57,7 @@ fun AndroidStmProofScreen(onBack: () -> Unit, onOpenInBrowser: () -> Unit) {
     BackHandler(onBack = onBack)
     val context = LocalContext.current
 
-    val today = remember { java.time.LocalDate.now().toString() }
+    val today = remember { LocalDate.now().toString() }
 
     var generation by remember { mutableStateOf(0) }
     val kept = remember(generation) { StmProofCache.read(context, today) }
@@ -75,7 +87,7 @@ fun AndroidStmProofScreen(onBack: () -> Unit, onOpenInBrowser: () -> Unit) {
                             return@evaluateJavascript
                         }
                         scope.launch {
-                            val bytes = withContext(Dispatchers.IO) { postForm(STM_PROOF_URL, fields) }
+                            val bytes = postForm(STM_PROOF_URL, fields)
                             if (bytes == null) failed = true else { pdf = bytes; StmProofCache.write(context, today, bytes) }
                         }
                     }
@@ -84,14 +96,14 @@ fun AndroidStmProofScreen(onBack: () -> Unit, onOpenInBrowser: () -> Unit) {
 
             setDownloadListener { url, _, _, _, _ ->
                 scope.launch {
-                    val bytes = withContext(Dispatchers.IO) { fetch(url) }
+                    val bytes = fetch(url)
                     if (bytes == null) failed = true else { pdf = bytes; StmProofCache.write(context, today, bytes) }
                 }
             }
         }
         view.loadUrl(STM_PROOF_URL)
         val giveUp = scope.launch {
-            kotlinx.coroutines.delay(25_000)
+            delay(25_000)
             if (pdf == null) failed = true
         }
         onDispose {
@@ -105,12 +117,12 @@ fun AndroidStmProofScreen(onBack: () -> Unit, onOpenInBrowser: () -> Unit) {
             title = stringResource(R.string.ets_stm_proof),
             onBack = onBack,
             actions = {
-                androidx.compose.material3.IconButton(onClick = {
+                IconButton(onClick = {
                     StmProofCache.clear(context)
                     generation++
                 }) {
-                    androidx.compose.material3.Icon(
-                        androidx.compose.material.icons.Icons.Outlined.Refresh,
+                    Icon(
+                        Icons.Outlined.Refresh,
                         contentDescription = stringResource(R.string.ets_stm_regenerate),
                     )
                 }
@@ -121,7 +133,7 @@ fun AndroidStmProofScreen(onBack: () -> Unit, onOpenInBrowser: () -> Unit) {
             when {
                 bytes != null -> PdfView(bytes)
                 failed -> Column(
-                    modifier = Modifier.padding(16.dp),
+                    modifier = Modifier.padding(Spacing.oneHalf),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(
@@ -157,50 +169,42 @@ private val FORM_FIELDS = """
 })();
 """.trimIndent()
 
-private fun postForm(url: String, fields: JSONObject): ByteArray? = runCatching {
-    val body = fields.keys().asSequence().joinToString("&") { key ->
-        "${URLEncoder.encode(key, "UTF-8")}=${URLEncoder.encode(fields.optString(key), "UTF-8")}"
+private suspend fun postForm(url: String, fields: JSONObject): ByteArray? = runCatching {
+    var response = fetchAsPage(url) {
+        method = HttpMethod.Post
+        header("Referer", url)
+        setBody(FormDataContent(parameters { fields.keys().forEach { append(it, fields.optString(it)) } }))
     }
-    val connection = (URL(url).openConnection() as HttpURLConnection).apply {
-        requestMethod = "POST"
-        doOutput = true
-        instanceFollowRedirects = true
-        connectTimeout = 20_000
-        readTimeout = 20_000
-        setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
-        setRequestProperty("Referer", url)
-        CookieManager.getInstance().getCookie(url)?.let { setRequestProperty("Cookie", it) }
-    }
-    connection.outputStream.use { it.write(body.toByteArray()) }
-    val type = connection.contentType.orEmpty()
-    val bytes = connection.inputStream.use { it.readBytes() }
-    android.util.Log.i("StmProof", "post -> ${connection.responseCode} $type ${bytes.size} bytes")
 
-    bytes.takeIf { it.size > 4 && String(it, 0, 4) == "%PDF" }
+    if (response.status.value in 301..303) {
+        response.headers["Location"]?.let { response = fetchAsPage(URL(URL(url), it).toString()) }
+    }
+    val bytes = response.readRawBytes()
+    Log.i("StmProof", "post -> ${response.status.value} ${response.headers["Content-Type"]} ${bytes.size} bytes")
+    bytes.takeIf { response.status.isSuccess() && isPdf(it) }
 }.getOrNull()
 
-private fun fetch(url: String): ByteArray? = runCatching {
-    val connection = URL(url).openConnection() as HttpURLConnection
-    CookieManager.getInstance().getCookie(url)?.let { connection.setRequestProperty("Cookie", it) }
-    connection.connectTimeout = 20_000
-    connection.readTimeout = 20_000
-    connection.inputStream.use { it.readBytes() }.takeIf { connection.responseCode == 200 && it.isNotEmpty() }
+private suspend fun fetch(url: String): ByteArray? = runCatching {
+    val response = fetchAsPage(url)
+    response.readRawBytes().takeIf { response.status.value == 200 && it.isNotEmpty() }
 }.getOrNull()
+
+private fun isPdf(bytes: ByteArray) = bytes.size > 4 && String(bytes, 0, 4) == "%PDF"
 
 private object StmProofCache {
-    private fun file(context: android.content.Context) = java.io.File(context.filesDir, "stm-proof.pdf")
-    private fun dayFile(context: android.content.Context) = java.io.File(context.filesDir, "stm-proof.day")
+    private fun file(context: Context) = File(context.filesDir, "stm-proof.pdf")
+    private fun dayFile(context: Context) = File(context.filesDir, "stm-proof.day")
 
-    fun read(context: android.content.Context, day: String): ByteArray? = runCatching {
+    fun read(context: Context, day: String): ByteArray? = runCatching {
         if (dayFile(context).readText() != day) return null
-        file(context).readBytes().takeIf { it.size > 4 && String(it, 0, 4) == "%PDF" }
+        file(context).readBytes().takeIf(::isPdf)
     }.getOrNull()
 
-    fun clear(context: android.content.Context) {
+    fun clear(context: Context) {
         runCatching { file(context).delete(); dayFile(context).delete() }
     }
 
-    fun write(context: android.content.Context, day: String, bytes: ByteArray) {
+    fun write(context: Context, day: String, bytes: ByteArray) {
         runCatching {
             file(context).writeBytes(bytes)
             dayFile(context).writeText(day)

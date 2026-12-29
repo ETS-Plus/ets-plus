@@ -1,12 +1,12 @@
 package app.etsprivate.mail
 
 import app.etsprivate.platform.PlatformContext as Context
-import app.etsprivate.platform.edit
 import app.etsprivate.platform.prefs
 import app.etsprivate.res.getString
 
 import app.etsprivate.res.R
 import app.etsprivate.settings.StudentName
+import app.etsprivate.platform.getEnum
 
 enum class SignatureMode { DEFAULT, CUSTOM, NONE }
 
@@ -18,16 +18,16 @@ object MailSignature {
     private const val KEY_CUSTOM = "custom"
 
     fun mode(context: Context): SignatureMode =
-        runCatching { SignatureMode.valueOf(prefs(context).getString(KEY_MODE, null) ?: "") }.getOrDefault(SignatureMode.DEFAULT)
+        prefs(context).getEnum(KEY_MODE, SignatureMode.DEFAULT)
 
     fun setMode(context: Context, mode: SignatureMode) {
-        prefs(context).edit().putString(KEY_MODE, mode.name).apply()
+        prefs(context).putString(KEY_MODE, mode.name)
     }
 
     fun custom(context: Context): String = prefs(context).getString(KEY_CUSTOM, "").orEmpty()
 
     fun setCustom(context: Context, text: String) {
-        prefs(context).edit().putString(KEY_CUSTOM, text.trimEnd()).apply()
+        prefs(context).putString(KEY_CUSTOM, text.trimEnd())
     }
 
     fun text(context: Context): String? = when (mode(context)) {

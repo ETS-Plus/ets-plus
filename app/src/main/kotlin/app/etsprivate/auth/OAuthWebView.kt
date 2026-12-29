@@ -4,11 +4,14 @@ import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Message
+import android.util.Log
+import android.webkit.ConsoleMessage
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
@@ -30,10 +33,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import app.etsprivate.R
+import app.etsprivate.res.R
+import app.etsprivate.res.stringResource
+import app.etsprivate.ui.theme.Spacing
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -58,7 +61,7 @@ fun AndroidOAuthWebView(
 
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.half),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -75,7 +78,7 @@ fun AndroidOAuthWebView(
                 it,
                 color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.default, vertical = Spacing.quarter),
             )
         }
         val backgroundColor = MaterialTheme.colorScheme.surface.toArgb()
@@ -96,7 +99,7 @@ fun AndroidOAuthWebView(
                         loadWithOverviewMode = true
                         builtInZoomControls = true
                         displayZoomControls = false
-                        mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+                        mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
 
                         userAgentString = userAgentString
                             .replace("; wv)", ")")
@@ -150,14 +153,14 @@ fun AndroidOAuthWebView(
                     webViewClient = client
 
                     webChromeClient = object : WebChromeClient() {
-                        override fun onConsoleMessage(message: android.webkit.ConsoleMessage?): Boolean {
+                        override fun onConsoleMessage(message: ConsoleMessage?): Boolean {
                             if (message == null) return false
-                            android.util.Log.d(
+                            Log.d(
                                 "EtsOAuthWebView",
                                 "console ${message.messageLevel()}: ${message.message()} " +
-                                    "@${message.sourceId()}:${message.lineNumber()}",
+                                    "@${message.sourceId()?.substringBefore('?')}:${message.lineNumber()}",
                             )
-                            if (message.messageLevel() == android.webkit.ConsoleMessage.MessageLevel.ERROR) {
+                            if (message.messageLevel() == ConsoleMessage.MessageLevel.ERROR) {
                                 pageError = "JS error: ${message.message().take(180)}"
                             }
                             return true
@@ -198,7 +201,7 @@ private fun handleRedirect(url: String, onCode: (String) -> Unit, onError: (Stri
     val query = url.substringAfter('?', "")
     val parsed = Uri.parse("https://redirect/?$query")
     val code = parsed.getQueryParameter("code")
-    android.util.Log.d("EtsOAuthWebView", "redirect intercepted, code=${code != null} query=${query.take(1000)}")
+    Log.d("EtsOAuthWebView", "redirect intercepted, code=${code != null}")
     if (code != null) {
         onCode(code)
         return

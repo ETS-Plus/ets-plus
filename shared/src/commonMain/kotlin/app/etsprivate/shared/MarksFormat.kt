@@ -4,7 +4,8 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 fun formatMark(value: Double?, outOf: Double, asPercent: Boolean, decimalSeparator: Char): String {
-    if (value == null || outOf <= 0.0) return "—"
+    if (value == null) return "—"
+    if (outOf <= 0.0) return formatTotal(value, decimalSeparator)
     if (asPercent) return "${((value / outOf) * 100).roundToInt()}%"
     return "${formatTotal(value, decimalSeparator)}/${formatTotal(outOf, decimalSeparator)}"
 }

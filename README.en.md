@@ -7,7 +7,7 @@ Your ÉTS schedule, grades and mail, in one app for Android and iPhone. On Andro
 No account to create, no server between you and the school. Sign in with your ÉTS account and that's it.
 
 - [Google Play](https://play.google.com/store/apps/details?id=ca.synocti.etsplus)
-- App Store, coming soon
+- [App Store](https://apps.apple.com/ca/app/id6843851250)
 - [APK](https://github.com/ETS-Plus/ets-plus/releases/latest), which updates itself
 - [ets.synocti.ca](https://ets.synocti.ca/en/)
 

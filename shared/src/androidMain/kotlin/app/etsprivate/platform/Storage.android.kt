@@ -1,6 +1,8 @@
 package app.etsprivate.platform
 
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 actual object Storage {
     actual fun cacheDir(): String = AndroidPlatform.context.cacheDir.path
@@ -15,8 +17,14 @@ actual object Storage {
     }
 
     actual fun delete(path: String) {
-        runCatching { File(path).delete() }
+        runCatching { File(path).deleteRecursively() }
     }
+
+    actual fun rename(path: String, to: String) {
+        runCatching { Files.move(File(path).toPath(), File(to).toPath(), StandardCopyOption.REPLACE_EXISTING) }
+    }
+
+    actual fun modifiedAt(path: String): Long = runCatching { File(path).lastModified() }.getOrDefault(0L)
 
     actual fun list(dir: String): List<String> = File(dir).list()?.toList() ?: emptyList()
 }

@@ -9,8 +9,3 @@ const val STM_PROOF_URL = "https://signets-ens.etsmtl.ca/Secure/DocPreuveSTM.asp
 fun StmProofScreen(onBack: () -> Unit, onOpenInBrowser: () -> Unit) {
     PlatformScreens.stmProof?.invoke(onBack, onOpenInBrowser)
 }
-
-@Composable
-fun RefundsList(onOpen: (String) -> Unit) {
-    PlatformScreens.refundsList?.invoke(onOpen)
-}

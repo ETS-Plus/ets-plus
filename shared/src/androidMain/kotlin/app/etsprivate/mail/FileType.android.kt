@@ -1,4 +1,6 @@
 package app.etsprivate.mail
 
+import android.webkit.MimeTypeMap
+
 actual fun mimeTypeForExtension(extension: String): String? =
-    android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
+    MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)

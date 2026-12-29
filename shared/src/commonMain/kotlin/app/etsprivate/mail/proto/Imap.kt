@@ -119,6 +119,9 @@ class ImapConnection(host: String, port: Int = 993, tls: Boolean = true) {
     private val reader = MailReader(socket)
     private var tag = 0
 
+    var answered = 0
+        private set
+
     init {
         readLine() ?: throw MailIoException("No greeting")
     }
@@ -156,7 +159,7 @@ class ImapConnection(host: String, port: Int = 993, tls: Boolean = true) {
                     while (true) {
                         val l = readLine() ?: throw MailIoException("Connection closed")
                         if (l.text.startsWith("+")) break
-                        if (l.text.startsWith("$t ")) throw ImapException(l.text)
+                        if (l.text.startsWith("$t ")) return untagged to result(t, l)
                         untagged += l
                     }
                     socket.write(part.bytes)
@@ -167,16 +170,19 @@ class ImapConnection(host: String, port: Int = 993, tls: Boolean = true) {
         socket.write(pending.toString().encodeToByteArray())
         while (true) {
             val l = readLine() ?: throw MailIoException("Connection closed")
-            if (l.text.startsWith("$t ")) {
-                val rest = l.text.substring(t.length + 1)
-                return untagged to ImapResult(rest.substringBefore(' ').uppercase(), rest.substringAfter(' ', ""))
-            }
+            if (l.text.startsWith("$t ")) return untagged to result(t, l)
             if (l.text.startsWith("+")) {
                 socket.write("\r\n".encodeToByteArray())
                 continue
             }
             untagged += l
         }
+    }
+
+    private fun result(tag: String, line: ImapLine): ImapResult {
+        answered++
+        val rest = line.text.substring(tag.length + 1)
+        return ImapResult(rest.substringBefore(' ').uppercase(), rest.substringAfter(' ', ""))
     }
 
     fun command(text: String) = command(Raw(text))
@@ -286,8 +292,20 @@ class StructurePart(
     val dispositionParams: Map<String, String>,
     val section: String,
     val children: List<StructurePart>,
+    val contentId: String? = null,
+
+    private val octets: Long = -1,
 ) {
     val isMultipart get() = type.startsWith("multipart/")
+
+    val charset get() = params["charset"] ?: "utf-8"
+
+    val path: String get() = if (section == "TEXT") "" else section.split('.').joinToString(".") { "${it.toInt() - 1}" }
+
+    val size: Long get() = if (octets > 0 && encoding.equals("base64", ignoreCase = true)) octets * 57 / 78 else octets
+
+    fun leaves(): List<StructurePart> = if (isMultipart) children.flatMap { it.leaves() } else listOf(this)
+
     val filename: String?
         get() = (dispositionParams["filename"] ?: params["name"])?.let { decodeWords(it) }
 
@@ -317,6 +335,8 @@ class StructurePart(
                 dispositionParams = params(disposition.getOrNull(1)),
                 section = section.ifEmpty { "TEXT" },
                 children = emptyList(),
+                contentId = items.getOrNull(3).str?.trim()?.trim('<', '>'),
+                octets = items.getOrNull(6).str?.toLongOrNull() ?: -1,
             )
         }
 

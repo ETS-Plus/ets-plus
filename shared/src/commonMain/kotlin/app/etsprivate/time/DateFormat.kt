@@ -78,9 +78,3 @@ fun dayShort(day: DayOfWeek, french: Boolean) = (if (french) daysShortFr else da
 fun dayNarrow(day: DayOfWeek, french: Boolean) = (if (french) daysNarrowFr else daysNarrowEn)[day.ordinal]
 
 fun parseIsoDate(s: String): LocalDate? = runCatching { LocalDate.parse(s.trim().take(10)) }.getOrNull()
-
-fun parseIsoDateTime(s: String): LocalDateTime? {
-    val t = s.trim().replace(' ', 'T')
-    val withSeconds = if (Regex("""^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$""").matches(t)) "$t:00" else t.take(19)
-    return runCatching { LocalDateTime.parse(withSeconds) }.getOrNull()
-}

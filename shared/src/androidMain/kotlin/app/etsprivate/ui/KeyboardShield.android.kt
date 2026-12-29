@@ -1,18 +1,23 @@
 package app.etsprivate.ui
 
+import android.view.View
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalView
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsAnimationCompat
+import androidx.core.view.WindowInsetsCompat
 
 @Composable
 actual fun KeyboardShieldEffect(shielding: Boolean) {
-    val sheetLayout = LocalView.current.parent as? android.view.View
+    val sheetLayout = LocalView.current.parent as? View
     val shield = remember(sheetLayout) { sheetLayout?.let { KeyboardShield(it) } }
     SideEffect { shield?.shielding = shielding }
 }
 
-private class KeyboardShield(private val layout: android.view.View) {
+private class KeyboardShield(private val layout: View) {
     private var installed = false
 
     var shielding: Boolean = false
@@ -20,31 +25,31 @@ private class KeyboardShield(private val layout: android.view.View) {
             if (field == value) return
             field = value
             if (value && !installed) install()
-            androidx.core.view.ViewCompat.requestApplyInsets(layout)
+            ViewCompat.requestApplyInsets(layout)
         }
 
     private fun install() {
         installed = true
-        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(layout) { _, insets ->
-            val keyboardUp = insets.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime())
+        ViewCompat.setOnApplyWindowInsetsListener(layout) { _, insets ->
+            val keyboardUp = insets.isVisible(WindowInsetsCompat.Type.ime())
             if (!shielding && !keyboardUp) {
                 uninstall()
                 insets
             } else {
-                androidx.core.view.WindowInsetsCompat.Builder(insets)
-                    .setInsets(androidx.core.view.WindowInsetsCompat.Type.ime(), androidx.core.graphics.Insets.NONE)
-                    .setVisible(androidx.core.view.WindowInsetsCompat.Type.ime(), false)
+                WindowInsetsCompat.Builder(insets)
+                    .setInsets(WindowInsetsCompat.Type.ime(), Insets.NONE)
+                    .setVisible(WindowInsetsCompat.Type.ime(), false)
                     .build()
             }
         }
-        androidx.core.view.ViewCompat.setWindowInsetsAnimationCallback(
+        ViewCompat.setWindowInsetsAnimationCallback(
             layout,
-            object : androidx.core.view.WindowInsetsAnimationCompat.Callback(
-                androidx.core.view.WindowInsetsAnimationCompat.Callback.DISPATCH_MODE_STOP,
+            object : WindowInsetsAnimationCompat.Callback(
+                WindowInsetsAnimationCompat.Callback.DISPATCH_MODE_STOP,
             ) {
                 override fun onProgress(
-                    insets: androidx.core.view.WindowInsetsCompat,
-                    running: MutableList<androidx.core.view.WindowInsetsAnimationCompat>,
+                    insets: WindowInsetsCompat,
+                    running: MutableList<WindowInsetsAnimationCompat>,
                 ) = insets
             },
         )
@@ -54,9 +59,9 @@ private class KeyboardShield(private val layout: android.view.View) {
         installed = false
         layout.post {
             if (installed) return@post
-            androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(layout, null)
-            androidx.core.view.ViewCompat.setWindowInsetsAnimationCallback(layout, null)
-            androidx.core.view.ViewCompat.requestApplyInsets(layout)
+            ViewCompat.setOnApplyWindowInsetsListener(layout, null)
+            ViewCompat.setWindowInsetsAnimationCallback(layout, null)
+            ViewCompat.requestApplyInsets(layout)
         }
     }
 }

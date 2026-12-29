@@ -1,5 +1,6 @@
 package app.etsprivate.ets
 
+import app.etsprivate.cache.TextCache
 import app.etsprivate.cache.MemoryCache
 import app.etsprivate.cache.mapObjects
 import app.etsprivate.json.JSONArray
@@ -40,19 +41,22 @@ fun summaryKey(course: SignetsCourse) = "${course.session}-${course.acronym}-${c
 
 fun datedEvaluations(context: Context, session: String): List<SharedExam> {
     val data = MemoryCache.get<EtsData>("ets/home")
-        ?: app.etsprivate.cache.DiskCache.read(context, "ets/home")?.let { runCatching { decodeEtsData(it) }.getOrNull() }
+        ?: TextCache.read("ets/home")?.let { runCatching { decodeEtsData(it) }.getOrNull() }
         ?: return emptyList()
     return data.courses.filter { it.session == session }.flatMap { course ->
         val key = summaryKey(course)
         val summary = MemoryCache.get<SignetsCourseSummary?>("ets/elementsEvaluation/$key")
-            ?: app.etsprivate.cache.DiskCache.read(context, "ets/elementsEvaluation/$key")?.let { runCatching { decodeSummary(it) }.getOrNull() }
+            ?: TextCache.read("ets/elementsEvaluation/$key")?.let { runCatching { decodeSummary(it) }.getOrNull() }
         summary?.evaluations.orEmpty().filter { !it.ignored }.mapNotNull { e ->
-            val date = GradeDates.gradeDate(context, course.session, course.acronym, course.group, e.title)
-                ?: FinalExams.dateOf(context, course.session, course.acronym, e.title)
-                ?: e.targetDate?.take(10)?.takeIf { isIsoDate(it) } ?: return@mapNotNull null
-            SharedExam(course.acronym, e.title, date)
+            evaluationDate(context, course, e)?.let { SharedExam(course.acronym, e.title, it) }
         }
     }
+}
+
+fun keepSummary(context: Context, course: SignetsCourse, summary: SignetsCourseSummary) {
+    val key = "ets/elementsEvaluation/${summaryKey(course)}"
+    MemoryCache.put(key, summary)
+    TextCache.write(key, encodeSummary(summary))
 }
 
 fun encodeSummary(summary: SignetsCourseSummary?): String = summary?.toJson()?.toString() ?: "null"

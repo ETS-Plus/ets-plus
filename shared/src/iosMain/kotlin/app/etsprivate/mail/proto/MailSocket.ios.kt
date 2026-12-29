@@ -1,5 +1,6 @@
 package app.etsprivate.mail.proto
 
+import kotlin.time.Clock
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.ObjCObjectVar
@@ -25,7 +26,7 @@ import platform.Foundation.getStreamsToHostWithName
 import platform.posix.usleep
 
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
-actual class MailSocket actual constructor(host: String, port: Int, tls: Boolean, private val timeoutMillis: Int) {
+actual class MailSocket actual constructor(host: String, port: Int, tls: Boolean) {
     private val input: NSInputStream
     private val output: NSOutputStream
 
@@ -53,7 +54,7 @@ actual class MailSocket actual constructor(host: String, port: Int, tls: Boolean
     }
 
     private fun waitOpen() {
-        val deadline = now() + timeoutMillis
+        val deadline = now() + CONNECT_TIMEOUT
         while (input.streamStatus == NSStreamStatusOpening || output.streamStatus == NSStreamStatusOpening) {
             if (now() > deadline) throw MailIoException("Connection timed out")
             usleep(5_000u)
@@ -63,13 +64,13 @@ actual class MailSocket actual constructor(host: String, port: Int, tls: Boolean
         }
     }
 
-    private fun now() = kotlin.time.Clock.System.now().toEpochMilliseconds()
+    private fun now() = Clock.System.now().toEpochMilliseconds()
 
     actual fun startTls() = secure()
 
     actual fun write(bytes: ByteArray) {
         var sent = 0
-        val deadline = now() + timeoutMillis
+        var deadline = now() + QUIET_TIMEOUT
         bytes.usePinned { pinned ->
             while (sent < bytes.size) {
                 if (output.streamStatus == NSStreamStatusError || output.streamStatus == NSStreamStatusClosed) {
@@ -83,12 +84,14 @@ actual class MailSocket actual constructor(host: String, port: Int, tls: Boolean
                 val n = output.write(pinned.addressOf(sent).reinterpret(), (bytes.size - sent).convert()).toInt()
                 if (n < 0) throw MailIoException(output.streamError?.localizedDescription ?: "Write failed")
                 sent += n
+
+                if (n > 0) deadline = now() + QUIET_TIMEOUT
             }
         }
     }
 
     actual fun read(buffer: ByteArray): Int {
-        val deadline = now() + timeoutMillis
+        val deadline = now() + QUIET_TIMEOUT
         while (!input.hasBytesAvailable) {
             when (input.streamStatus) {
                 NSStreamStatusAtEnd, NSStreamStatusClosed -> return -1

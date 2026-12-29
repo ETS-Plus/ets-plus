@@ -1,7 +1,9 @@
 package app.etsprivate.ets
 
 import app.etsprivate.platform.decomposeAccents
+import app.etsprivate.platform.formatString
 import app.etsprivate.platform.latin1
+import app.etsprivate.platform.plainText
 import app.etsprivate.platform.windows1252
 import kotlin.math.roundToLong
 
@@ -51,7 +53,7 @@ object ExamSchedulePdf {
             val match = Regex("(\\d{1,2})\\s+(${MONTHS.joinToString("|")})").find(text) ?: return@mapNotNull null
             val day = match.groupValues[1].toInt()
             val month = MONTHS.indexOf(match.groupValues[2]) + 1
-            Triple(left, right, app.etsprivate.platform.formatString("%s-%02d-%02d", year, month, day))
+            Triple(left, right, formatString("%s-%02d-%02d", year, month, day))
         }
         if (columns.isEmpty()) return null
         val labelRight = columns.minOf { it.first }
@@ -89,11 +91,11 @@ object ExamSchedulePdf {
         val time = "(\\d{1,2})\\s*h\\s*(\\d{2})?"
         val match = Regex("^\\s*$time\\s+a\\s+($time|midi|minuit)\\s*$").find(fold(label)) ?: return null
         val g = match.groupValues
-        val start = app.etsprivate.platform.formatString("%02d:%s", g[1].toInt(), g[2].ifEmpty { "00" })
+        val start = formatString("%02d:%s", g[1].toInt(), g[2].ifEmpty { "00" })
         val end = when (g[3]) {
             "midi" -> "12:00"
             "minuit" -> "24:00"
-            else -> app.etsprivate.platform.formatString("%02d:%s", g[4].toInt(), g[5].ifEmpty { "00" })
+            else -> formatString("%02d:%s", g[4].toInt(), g[5].ifEmpty { "00" })
         }
         return start to end
     }
@@ -113,10 +115,10 @@ object ExamSchedulePdf {
     }
 
     private fun minutes(clock: String) = clock.take(2).toInt() * 60 + clock.takeLast(2).toInt()
-    private fun clock(minutes: Int) = app.etsprivate.platform.formatString("%02d:%02d", minutes / 60, minutes % 60)
+    private fun clock(minutes: Int) = formatString("%02d:%02d", minutes / 60, minutes % 60)
 
     private fun fold(text: String): String =
-        app.etsprivate.platform.plainText(text)
+        plainText(text)
 
     private fun abs(value: Double) = kotlin.math.abs(value)
     private fun distinct(values: List<Double>): List<Double> =

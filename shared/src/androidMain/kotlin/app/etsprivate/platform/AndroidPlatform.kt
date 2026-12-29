@@ -5,13 +5,10 @@ import android.content.Context
 
 @SuppressLint("StaticFieldLeak")
 object AndroidPlatform {
-    @Volatile
-    private var app: Context? = null
+    lateinit var context: Context
+        private set
 
-    fun init(context: Context) {
-        if (app == null) app = context.applicationContext
+    fun init(app: Context) {
+        context = app
     }
-
-    val context: Context
-        get() = app ?: error("AndroidPlatform.init was not called")
 }

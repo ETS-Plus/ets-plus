@@ -2,6 +2,7 @@ package app.etsprivate.ets
 
 import app.etsprivate.json.JSONArray
 import app.etsprivate.json.JSONObject
+import kotlinx.datetime.LocalDate
 
 data class SharedClass(
     val acronym: String,
@@ -15,7 +16,7 @@ data class SharedClass(
 
     val title: String = "",
 ) {
-    val weekday: Int get() = runCatching { kotlinx.datetime.LocalDate.parse(date).dayOfWeek.ordinal + 1 }.getOrDefault(0)
+    val weekday: Int get() = runCatching { LocalDate.parse(date).dayOfWeek.ordinal + 1 }.getOrDefault(0)
 }
 
 data class SharedSchedule(
@@ -130,48 +131,3 @@ fun typicalWeek(classes: List<SharedClass>): Map<Int, List<SharedClass>> =
         .groupBy { it.weekday }
         .entries.sortedBy { it.key }.associate { it.key to it.value }
         .mapValues { (_, list) -> list.sortedBy { it.start } }
-
-data class TimeSpan(val start: String, val end: String)
-
-data class SharedDay(
-    val date: String,
-
-    val commonClasses: List<SharedClass>,
-
-    val commonBreaks: List<TimeSpan>,
-)
-
-fun compareTerms(terms: List<List<SharedClass>>, shortestBreakMinutes: Int = 15): List<SharedDay> {
-    if (terms.size < 2) return emptyList()
-    val dates = terms.map { term -> term.map { it.date }.toSet() }.reduce { a, b -> a intersect b }.sorted()
-    return dates.map { date ->
-        val todays = terms.map { term -> term.filter { it.date == date } }
-        val common = todays.first().filter { mine ->
-            todays.drop(1).all { other -> other.any { it.sameSlot(mine) } }
-        }.distinctBy { listOf(it.acronym, it.group, it.start, it.end) }
-
-        val from = todays.maxOf { classes -> classes.minOf { minutes(it.start) } }
-        val until = todays.minOf { classes -> classes.maxOf { minutes(it.end) } }
-        val busy = todays.flatten().map { minutes(it.start) to minutes(it.end) }.sortedBy { it.first }
-        val breaks = mutableListOf<TimeSpan>()
-        var cursor = from
-        for ((start, end) in busy) {
-            if (end <= cursor) continue
-            if (start >= until) break
-            if (start - cursor >= shortestBreakMinutes) breaks.add(TimeSpan(clock(cursor), clock(start)))
-            cursor = maxOf(cursor, end)
-        }
-        SharedDay(date, common, breaks)
-    }
-}
-
-private fun SharedClass.sameSlot(other: SharedClass) =
-    acronym.equals(other.acronym, ignoreCase = true) && group == other.group &&
-        date == other.date && start == other.start && end == other.end
-
-private fun minutes(time: String): Int {
-    val (h, m) = time.split(":").map { it.trim().toIntOrNull() ?: 0 }.let { it.getOrElse(0) { 0 } to it.getOrElse(1) { 0 } }
-    return h * 60 + m
-}
-
-private fun clock(minutes: Int) = app.etsprivate.platform.formatString("%02d:%02d", minutes / 60, minutes % 60)

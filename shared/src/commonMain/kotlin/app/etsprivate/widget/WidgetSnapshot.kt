@@ -1,6 +1,7 @@
 package app.etsprivate.widget
 
 import androidx.compose.ui.graphics.toArgb
+import app.etsprivate.compat.Locale
 import app.etsprivate.ets.CourseColors
 import app.etsprivate.ets.formatMark
 import app.etsprivate.ets.sessionProgress
@@ -32,7 +33,7 @@ object WidgetSnapshot {
         val school = WidgetData.school(context)
         val classes = WidgetData.classes(context)
         val schedule = JSONObject()
-            .put("title", if (classes?.tomorrow == true) "${context.getString(R.string.ets_schedule)} · ${context.getString(R.string.ets_tomorrow)}" else context.getString(R.string.ets_schedule))
+            .put("title", listOfNotNull(context.getString(R.string.ets_schedule), classes?.ahead).joinToString(" · "))
             .put("empty", context.getString(R.string.ets_no_class_today))
         val rows = JSONArray()
         classes?.activities?.forEach { a ->
@@ -64,7 +65,7 @@ object WidgetSnapshot {
         root.put("progress", progress)
 
         val percent = Settings.gradesAsPercent(context)
-        val locale = app.etsprivate.compat.Locale.getDefault()
+        val locale = Locale.getDefault()
         val marks = JSONArray()
         WidgetData.marks(context).forEach { (course, evaluation) ->
             marks.put(

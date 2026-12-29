@@ -6,8 +6,8 @@ plugins {
     id("org.jetbrains.compose")
 }
 
-val composeVersion = "1.12.2"
-val ktorVersion = "3.6.2"
+val composeVersion = "1.13.0"
+val ktorVersion = "3.6.3"
 
 kotlin {
     compilerOptions {
@@ -18,9 +18,11 @@ kotlin {
         namespace = "app.etsprivate.shared"
 
         androidResources { enable = true }
-        compileSdk = 37
+        compileSdk {
+            version = release(37) { minorApiLevel = 1 }
+        }
         minSdk = 26
-        withHostTest {}
+        withHostTest { isReturnDefaultValues = true }
     }
 
     listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
@@ -35,14 +37,14 @@ kotlin {
             implementation("org.jetbrains.compose.runtime:runtime:$composeVersion")
             implementation("org.jetbrains.compose.foundation:foundation:$composeVersion")
             implementation("org.jetbrains.compose.ui:ui:$composeVersion")
-            implementation("org.jetbrains.compose.material3:material3:1.9.0")
+            implementation("org.jetbrains.compose.material3:material3:1.13.0")
             implementation("org.jetbrains.compose.material:material-icons-extended:1.7.3")
             implementation("org.jetbrains.compose.ui:ui-backhandler:$composeVersion")
             implementation("org.jetbrains.compose.components:components-resources:$composeVersion")
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
-            implementation("org.jetbrains.kotlinx:kotlinx-datetime:0.8.0")
+            implementation("org.jetbrains.kotlinx:kotlinx-datetime:0.9.1")
             implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
-            implementation("io.ktor:ktor-client-core:$ktorVersion")
+            api("io.ktor:ktor-client-core:$ktorVersion")
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
@@ -50,9 +52,7 @@ kotlin {
         androidMain.dependencies {
             implementation("io.ktor:ktor-client-okhttp:$ktorVersion")
             implementation("androidx.security:security-crypto:1.1.0")
-            implementation("androidx.core:core-ktx:1.15.0")
-            implementation("com.sun.mail:android-mail:1.6.7")
-            implementation("com.sun.mail:android-activation:1.6.7")
+            implementation("androidx.core:core-ktx:1.20.0")
         }
         iosMain.dependencies {
             implementation("io.ktor:ktor-client-darwin:$ktorVersion")
@@ -142,11 +142,12 @@ abstract class GenerateStrings : DefaultTask() {
         val r = StringBuilder()
         r.append("// Generated from app/src/main/res/values*/strings.xml by :shared:generateStrings. Do not edit.\n")
         r.append("@file:Suppress(\"unused\", \"ClassName\", \"ObjectPropertyName\")\n\npackage app.etsprivate.res\n\n")
-        r.append("object R {\n    object string {\n")
-        for (name in en.keys) r.append("        val $name = StringKey(\"$name\") { Strings.$name(it) }\n")
-        r.append("    }\n\n    object plurals {\n")
-        for (name in enPlurals.keys) r.append("        val $name = PluralKey(\"$name\") { Plurals.$name(it) }\n")
-        r.append("    }\n}\n")
+
+        r.append("typealias R = Words\n\nobject Words {\n    val string = StringWords\n    val plurals = PluralWords\n}\n\nobject StringWords {\n")
+        for (name in en.keys) r.append("    val $name = StringKey(\"$name\") { Strings.$name(it) }\n")
+        r.append("}\n\nobject PluralWords {\n")
+        for (name in enPlurals.keys) r.append("    val $name = PluralKey(\"$name\") { Plurals.$name(it) }\n")
+        r.append("}\n")
         val dir = outDir.get().asFile.resolve("app/etsprivate/res").apply { mkdirs() }
         dir.resolve("Strings.kt").writeText(sb.toString())
         dir.resolve("R.kt").writeText(r.toString())

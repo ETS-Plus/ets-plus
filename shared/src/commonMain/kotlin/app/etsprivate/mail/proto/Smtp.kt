@@ -10,7 +10,7 @@ class SmtpClient(private val host: String = "smtp.office365.com", private val po
 
     private class Session(host: String, port: Int) {
         val socket = MailSocket(host, port, tls = false)
-        var reader = MailReader(socket)
+        val reader = MailReader(socket)
 
         fun reply(): Pair<Int, String> {
             val text = StringBuilder()
@@ -22,6 +22,7 @@ class SmtpClient(private val host: String = "smtp.office365.com", private val po
         }
 
         fun send(line: String, vararg expected: Int): String {
+            require(line.none { it == '\r' || it == '\n' }) { "More than one line" }
             socket.write((line + "\r\n").encodeToByteArray())
             val (code, text) = reply()
             if (code !in expected) throw SmtpException(code, "$code $text")
@@ -54,8 +55,28 @@ class SmtpClient(private val host: String = "smtp.office365.com", private val po
 }
 
 fun dotStuff(message: ByteArray): ByteArray {
-    val text = app.etsprivate.platform.latin1(message).replace("\r\n", "\n").replace("\r", "\n")
-    val lines = text.split('\n').let { if (it.lastOrNull() == "") it.dropLast(1) else it }
-    val out = lines.joinToString("\r\n", postfix = "\r\n") { if (it.startsWith(".")) ".$it" else it }
-    return latin1Bytes(out)
+    val cr = '\r'.code.toByte()
+    val lf = '\n'.code.toByte()
+    val dot = '.'.code.toByte()
+    val out = ByteArray(message.size + message.count { it == cr || it == lf || it == dot } + 2)
+    var n = 0
+    var lineStart = true
+    fun endLine() {
+        out[n++] = cr
+        out[n++] = lf
+        lineStart = true
+    }
+    message.forEachIndexed { i, b ->
+        when {
+            b == lf && i > 0 && message[i - 1] == cr -> Unit
+            b == cr || b == lf -> endLine()
+            else -> {
+                if (lineStart && b == dot) out[n++] = dot
+                out[n++] = b
+                lineStart = false
+            }
+        }
+    }
+    if (!lineStart) endLine()
+    return out.copyOf(n)
 }

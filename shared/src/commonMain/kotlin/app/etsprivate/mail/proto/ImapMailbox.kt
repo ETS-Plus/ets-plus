@@ -7,8 +7,12 @@ import app.etsprivate.mail.MailFolderRole
 import app.etsprivate.mail.MailInlineImage
 import app.etsprivate.mail.MailMessage
 import app.etsprivate.mail.fileType
+import app.etsprivate.platform.debugLog
 import app.etsprivate.platform.decodeCharset
+import app.etsprivate.time.nowMillis
 import app.etsprivate.xml.decodeEntities
+import kotlin.concurrent.atomics.AtomicReference
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 
@@ -34,38 +38,43 @@ class ImapMailbox(
 
     private class Held(val key: String, val connection: ImapConnection, val since: Long)
 
-    @OptIn(kotlin.concurrent.atomics.ExperimentalAtomicApi::class)
-    private val idle = kotlin.concurrent.atomics.AtomicReference<Held?>(null)
+    @OptIn(ExperimentalAtomicApi::class)
+    private val idle = AtomicReference<Held?>(null)
 
     private fun open(email: String, accessToken: String): ImapConnection {
-        val connection = try {
-            ImapConnection(host, port, tls)
+        fun signIn(): ImapConnection {
+            val connection = ImapConnection(host, port, tls)
+            try {
+                connection.authenticate(email, accessToken)
+            } catch (e: Exception) {
+                connection.close()
+                throw e
+            }
+            return connection
+        }
+        return try {
+            signIn()
         } catch (e: MailIoException) {
-            app.etsprivate.platform.debugLog("Imap", "connect failed, retrying: ${e.message}")
-            ImapConnection(host, port, tls)
+            debugLog("Imap", "connect failed, retrying: ${e.message}")
+            signIn()
         }
-        try {
-            connection.authenticate(email, accessToken)
-        } catch (e: Exception) {
-            connection.close()
-            throw e
-        }
-        return connection
     }
 
-    @OptIn(kotlin.concurrent.atomics.ExperimentalAtomicApi::class)
+    @OptIn(ExperimentalAtomicApi::class)
     private fun <T> session(email: String, accessToken: String, block: (ImapConnection) -> T): T {
         val key = "$email\n$accessToken"
-        val now = app.etsprivate.time.nowMillis()
+        val now = nowMillis()
         val held = idle.exchange(null)
         val reused = held?.takeIf { it.key == key && now - it.since < 60_000 }
         if (held != null && reused == null) held.connection.close()
         var connection = reused?.connection ?: open(email, accessToken)
+        val answered = connection.answered
         val result = try {
             block(connection)
         } catch (e: MailIoException) {
             connection.close()
-            if (reused == null) throw e
+
+            if (reused == null || connection.answered > answered) throw e
             connection = open(email, accessToken)
             try {
                 block(connection)
@@ -77,7 +86,7 @@ class ImapMailbox(
             connection.close()
             throw e
         }
-        val previous = idle.exchange(Held(key, connection, app.etsprivate.time.nowMillis()))
+        val previous = idle.exchange(Held(key, connection, nowMillis()))
         previous?.connection?.close()
         return result
     }
@@ -119,7 +128,7 @@ class ImapMailbox(
 
     private fun toMessage(item: FetchItem, preview: String): MailMessage? = runCatching {
         val uid = item.uid?.takeIf { it > 0 } ?: return null
-        val headers = Headers.parse(app.etsprivate.platform.latin1(item.body("BODY[HEADER") ?: ByteArray(0)).let { utf8Lenient(it) })
+        val headers = Headers.parse(item.body("BODY[HEADER") ?: ByteArray(0))
         val from = parseAddresses(headers["From"]).firstOrNull()
         val structure = StructurePart.parse(item.items["BODYSTRUCTURE"])
         MailMessage(
@@ -135,37 +144,15 @@ class ImapMailbox(
         )
     }.getOrNull()
 
-    private fun utf8Lenient(latin: String): String {
-        val bytes = latin1Bytes(latin)
-        val text = bytes.decodeToString()
-        return if ('�' in text) latin else text
-    }
-
-    private class TextPlan(val section: String, val encoding: String?, val charset: String, val html: Boolean)
-
-    private fun textPlan(structure: StructurePart?): TextPlan? {
-        structure ?: return null
-        fun of(p: StructurePart) = TextPlan(p.section, p.encoding, p.params["charset"] ?: "utf-8", p.type == "text/html")
-        if (!structure.isMultipart) return if (structure.type == "text/plain" || structure.type == "text/html") of(structure) else null
-        var html: TextPlan? = null
-        fun walk(p: StructurePart): TextPlan? {
-            for (child in p.children) {
-                if (child.disposition == "attachment") continue
-                when {
-                    child.isMultipart -> walk(child)?.let { return it }
-                    child.type == "text/plain" -> return of(child)
-                    child.type == "text/html" && html == null -> html = of(child)
-                }
-            }
-            return null
-        }
-        return walk(structure) ?: html
+    private fun textPart(structure: StructurePart?): StructurePart? {
+        val leaves = structure?.leaves().orEmpty().filter { it.disposition != "attachment" }
+        return leaves.firstOrNull { it.type == "text/plain" } ?: leaves.firstOrNull { it.type == "text/html" }
     }
 
     private fun previews(c: ImapConnection, items: List<FetchItem>): Map<Long, String> {
         val plans = items.mapNotNull { item ->
             val uid = item.uid ?: return@mapNotNull null
-            textPlan(StructurePart.parse(item.items["BODYSTRUCTURE"]))?.let { uid to it }
+            textPart(StructurePart.parse(item.items["BODYSTRUCTURE"]))?.let { uid to it }
         }
         val out = HashMap<Long, String>()
         plans.groupBy { it.second.section }.forEach { (section, group) ->
@@ -176,7 +163,7 @@ class ImapMailbox(
                     val uid = a.uid ?: return@forEach
                     val plan = byUid[uid] ?: return@forEach
                     val bytes = a.body("BODY[$section]") ?: return@forEach
-                    out[uid] = previewText(bytes, plan.encoding, plan.charset, plan.html)
+                    out[uid] = previewText(bytes, plan.encoding, plan.charset, plan.type == "text/html")
                 }
             }
         }
@@ -195,17 +182,27 @@ class ImapMailbox(
     fun search(email: String, accessToken: String, folderName: String, query: String, limit: Int, inText: Boolean): List<MailMessage> =
         session(email, accessToken) { c ->
             open(c, folderName, write = false)
-            val q = imapString(query)
-            val parts = mutableListOf<ImapArg>(Raw("UID SEARCH CHARSET UTF-8 "))
-            if (inText) parts += Raw("OR ")
-            parts += listOf(Raw("OR SUBJECT "), q, Raw(" FROM "), q)
-            if (inText) parts += listOf(Raw(" BODY "), q)
-            val uids = searchUids(c.ok(*parts.toTypedArray())).takeLast(limit)
+            val uids = matching(c, query, inText).takeLast(limit)
             if (uids.isEmpty()) return@session emptyList()
             val items = fetchItems(c.ok("UID FETCH ${uids.joinToString(",")} $listItems"))
             val opening = previews(c, items)
             items.mapNotNull { toMessage(it, opening[it.uid].orEmpty()) }.sortedByDescending { it.date }
         }
+
+    private fun matching(c: ImapConnection, query: String, inText: Boolean): List<Long> {
+        val plain = query.all { it.code in 32..126 }
+        val q = imapString(query)
+        val parts = mutableListOf<ImapArg>(Raw(if (plain) "UID SEARCH " else "UID SEARCH CHARSET UTF-8 "))
+        if (inText) parts += Raw("OR ")
+        parts += listOf(Raw("OR SUBJECT "), q, Raw(" FROM "), q)
+        if (inText) parts += listOf(Raw(" BODY "), q)
+        val (lines, result) = c.command(*parts.toTypedArray())
+        if (result.ok) return searchUids(lines)
+        if (plain) throw ImapException(result.text)
+
+        val stretch = query.split(Regex("[^ -~]+")).maxByOrNull { it.length }.orEmpty().trim()
+        return if (stretch.length < 3) emptyList() else matching(c, stretch, inText)
+    }
 
     private fun searchUids(lines: List<ImapLine>): List<Long> = lines.flatMap { line ->
         val v = line.values()
@@ -274,7 +271,7 @@ class ImapMailbox(
         if (dest != null) {
             if (markRead) runCatching { c.ok("UID STORE $set +FLAGS.SILENT (\\Seen)") }
             val ids = fetchItems(c.ok("UID FETCH $set (UID BODY.PEEK[HEADER.FIELDS (MESSAGE-ID)])")).mapNotNull { item ->
-                val id = Headers.parse(app.etsprivate.platform.latin1(item.body("BODY[HEADER") ?: return@mapNotNull null))["Message-ID"]
+                val id = Headers.parse(item.body("BODY[HEADER") ?: return@mapNotNull null)["Message-ID"]
                 item.uid?.let { uid -> id?.let { uid to it } }
             }.toMap()
             val (_, result) = c.command(Raw("UID COPY $set "), imapString(dest.wire))
@@ -311,7 +308,7 @@ class ImapMailbox(
 
     fun archiveMessages(email: String, accessToken: String, folderName: String, uids: List<Long>): Map<Long, Long> =
         session(email, accessToken) { c ->
-            val archive = byRole(c, MailFolderRole.ARCHIVE) ?: return@session emptyMap()
+            val archive = byRole(c, MailFolderRole.ARCHIVE) ?: throw ImapException("No archive folder")
             open(c, folderName, write = true)
             moveOut(c, uids, archive, markRead = false)
         }
@@ -324,67 +321,76 @@ class ImapMailbox(
             moveOut(c, uids, target, markRead = false)
         }
 
-    fun appendDraft(email: String, accessToken: String, message: ByteArray): Pair<String, Long>? = session(email, accessToken) { c ->
-        val drafts = byRole(c, MailFolderRole.DRAFTS) ?: return@session null
-        val (_, result) = c.command(Raw("APPEND "), imapString(drafts.wire), Raw(" (\\Draft \\Seen) "), Literal(message))
+    fun appendDraft(email: String, accessToken: String, message: ByteArray, messageId: String): Pair<String, Long>? = session(email, accessToken) { c ->
+        val drafts = byRole(c, MailFolderRole.DRAFTS)
+        if (drafts == null) {
+            c.command("CREATE \"Drafts\"")
+        } else {
+            c.ok(Raw("EXAMINE "), imapString(drafts.wire))
+            val (lines, found) = c.command(Raw("UID SEARCH HEADER Message-ID "), imapString(messageId))
+            if (found.ok) searchUids(lines).maxOrNull()?.let { return@session drafts.name to it }
+        }
+        val (_, result) = c.command(Raw("APPEND "), imapString(drafts?.wire ?: "Drafts"), Raw(" (\\Draft \\Seen) "), Literal(message))
         if (!result.ok) throw ImapException(result.text)
-        result.code("APPENDUID")?.getOrNull(1)?.toLongOrNull()?.let { drafts.name to it }
+        result.code("APPENDUID")?.getOrNull(1)?.toLongOrNull()?.let { (drafts?.name ?: "Drafts") to it }
     }
 
-    private fun fetchRaw(c: ImapConnection, uid: Long): ByteArray? =
-        fetchItems(c.ok("UID FETCH $uid (UID BODY.PEEK[])")).firstOrNull { it.uid == uid }?.body("BODY[]")
+    private fun describe(c: ImapConnection, uid: Long): Pair<StructurePart, Headers>? {
+        val item = fetchItems(c.ok("UID FETCH $uid (UID BODYSTRUCTURE BODY.PEEK[HEADER])")).firstOrNull { it.uid == uid } ?: return null
+        val structure = StructurePart.parse(item.items["BODYSTRUCTURE"]) ?: throw ImapException("Unreadable structure")
+        return structure to Headers.parse(item.body("BODY[HEADER]") ?: ByteArray(0))
+    }
+
+    private fun contents(c: ImapConnection, uid: Long, parts: List<StructurePart>): Map<StructurePart, ByteArray> {
+        if (parts.isEmpty()) return emptyMap()
+        val item = try {
+            fetchItems(c.ok("UID FETCH $uid (UID ${parts.joinToString(" ") { "BODY.PEEK[${it.section}]" }})")).firstOrNull { it.uid == uid }
+        } catch (e: ImapException) {
+            debugLog("Imap", "parts refused: ${e.message}")
+            return if (parts.size == 1) emptyMap() else parts.map { contents(c, uid, listOf(it)) }.reduce { a, b -> a + b }
+        }
+        return parts.mapNotNull { p -> item?.body("BODY[${p.section}]")?.let { p to decodeTransfer(it, p.encoding) } }.toMap()
+    }
 
     @OptIn(ExperimentalEncodingApi::class)
     fun fetchBody(email: String, accessToken: String, folderName: String, uid: Long): MailBody? = session(email, accessToken) { c ->
         open(c, folderName, write = false)
-        val raw = fetchRaw(c, uid) ?: return@session null
-        val root = MimePart.parse(raw)
-        var text: String? = null
-        var html: String? = null
-        val attachments = mutableListOf<MailAttachment>()
-        val images = mutableMapOf<String, MailInlineImage>()
-        fun walk(p: MimePart) {
-            runCatching {
-                if (p.children.isNotEmpty()) { p.children.forEach { walk(it) }; return@runCatching }
-                val cid = p.contentId
-                if (cid != null && p.contentType.isA("image/*")) {
-                    images[cid] = MailInlineImage(p.contentType.type, Base64.Default.encode(p.decoded()))
-                    return@runCatching
-                }
-                val name = p.filename
-                val isText = p.contentType.isA("text/plain") || p.contentType.isA("text/html")
-                if (name != null && (p.disposition == "attachment" || !isText)) {
-                    attachments += MailAttachment(sanitize(name), fileType(name, p.contentType.type), p.decoded().size.toLong(), p.path)
-                    return@runCatching
-                }
-                if (html == null && p.contentType.isA("text/html")) html = p.text()
-                else if (text == null && p.contentType.isA("text/plain")) text = p.text()
+        val (structure, headers) = describe(c, uid) ?: return@session null
+        val images = mutableListOf<StructurePart>()
+        val files = mutableListOf<StructurePart>()
+        var plain: StructurePart? = null
+        var html: StructurePart? = null
+        for (p in structure.leaves()) {
+            val isText = p.type == "text/plain" || p.type == "text/html"
+            when {
+                !p.contentId.isNullOrBlank() && p.type.startsWith("image/") -> images += p
+                p.filename != null && (p.disposition == "attachment" || !isText) -> files += p
+                p.type == "text/html" -> html = html ?: p
+                p.type == "text/plain" -> plain = plain ?: p
             }
         }
-        walk(root)
+        val got = contents(c, uid, listOfNotNull(plain, html) + images)
+        val text = plain?.let { p -> got[p]?.let { decodeCharset(it, p.charset) } }
+        val page = html?.let { p -> got[p]?.let { decodeCharset(it, p.charset) } }
         MailBody(
-            text = text ?: html.orEmpty(),
-            html = html,
-            from = parseAddresses(root.headers["From"]).firstOrNull(),
-            to = parseAddresses(root.headers["To"]),
-            cc = parseAddresses(root.headers["Cc"]),
-            bcc = parseAddresses(root.headers["Bcc"]),
-            attachments = attachments,
-            inlineImages = images,
-            messageId = root.headers["Message-ID"],
+            text = text ?: page.orEmpty(),
+            html = page,
+            from = parseAddresses(headers["From"]).firstOrNull(),
+            to = parseAddresses(headers["To"]),
+            cc = parseAddresses(headers["Cc"]),
+            bcc = parseAddresses(headers["Bcc"]),
+            attachments = files.map { p -> p.filename.orEmpty().let { MailAttachment(sanitize(it), fileType(it, p.type), p.size, p.path) } },
+            inlineImages = images.mapNotNull { p -> got[p]?.let { p.contentId.orEmpty() to MailInlineImage(p.type, Base64.Default.encode(it)) } }.toMap(),
+            messageId = headers["Message-ID"],
         )
     }
 
     fun downloadAttachments(email: String, accessToken: String, folderName: String, uid: Long, paths: List<String>): Map<String, Pair<String, ByteArray>>? =
         session(email, accessToken) { c ->
             open(c, folderName, write = false)
-            val root = MimePart.parse(fetchRaw(c, uid) ?: return@session null)
-            paths.mapNotNull { path ->
-                runCatching {
-                    val part = root.resolve(path) ?: return@mapNotNull null
-                    path to (sanitize(part.filename ?: "attachment") to part.decoded())
-                }.getOrNull()
-            }.toMap()
+            val (structure, _) = describe(c, uid) ?: return@session null
+            contents(c, uid, structure.leaves().filter { it.path in paths }).entries
+                .associate { (p, bytes) -> p.path to (sanitize(p.filename ?: "attachment") to bytes) }
         }
 
     fun findFiles(email: String, accessToken: String, filename: String, afterUid: Long, firstLook: Int): Pair<Long, List<Found>> =
@@ -400,24 +406,17 @@ class ImapMailbox(
             val found = mutableListOf<Found>()
             for (a in answers) {
                 val uid = a.uid ?: continue
+
                 if (uid <= afterUid) continue
                 highest = maxOf(highest, uid)
-                val part = findNamed(StructurePart.parse(a.items["BODYSTRUCTURE"]), filename) ?: continue
-                val from = parseAddresses(Headers.parse(app.etsprivate.platform.latin1(a.body("BODY[HEADER") ?: continue))["From"])
+                val part = StructurePart.parse(a.items["BODYSTRUCTURE"])?.leaves()?.firstOrNull { it.filename == filename } ?: continue
+                val from = parseAddresses(Headers.parse(a.body("BODY[HEADER") ?: continue)["From"])
                     .firstOrNull()?.address?.lowercase() ?: continue
-                val bytes = runCatching {
-                    fetchItems(c.ok("UID FETCH $uid (UID BODY.PEEK[${part.section}])")).firstOrNull()?.body("BODY[${part.section}]")
-                }.getOrNull() ?: continue
-                found += Found(from, uid, decodeTransfer(bytes, part.encoding).decodeToString())
+                val bytes = contents(c, uid, listOf(part))[part] ?: continue
+                found += Found(from, uid, bytes.decodeToString())
             }
             highest to found
         }
-
-    private fun findNamed(p: StructurePart?, filename: String): StructurePart? {
-        p ?: return null
-        if (p.isMultipart) return p.children.firstNotNullOfOrNull { findNamed(it, filename) }
-        return p.takeIf { it.filename == filename }
-    }
 
     private fun sanitize(raw: String) =
         decodeWords(raw).replace(Regex("[\\\\/:*?\"<>|\\r\\n]"), "_").trim().ifBlank { "attachment" }
@@ -449,6 +448,5 @@ fun htmlToText(html: String): String {
     var t = html.replace(Regex("(?is)<(style|script|head|title)[^>]*>.*?(</\\1>|$)"), " ")
     t = t.replace(Regex("(?i)<br\\s*/?>|</(p|div|tr|li|h[1-6])>"), "\n")
     t = t.replace(Regex("(?s)<[^>]*>"), " ")
-    t = t.replace("&nbsp;", " ").replace("&#160;", " ")
-    return decodeEntities(t)
+    return decodeEntities(t).replace('\u00A0', ' ')
 }

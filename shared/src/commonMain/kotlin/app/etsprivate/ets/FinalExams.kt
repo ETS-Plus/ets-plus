@@ -1,18 +1,20 @@
 package app.etsprivate.ets
 
-import app.etsprivate.platform.PlatformContext as Context
-import app.etsprivate.platform.prefs
-import app.etsprivate.platform.edit
 import androidx.compose.runtime.mutableIntStateOf
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import app.etsprivate.json.JSONArray
+import app.etsprivate.json.JSONObject
+import app.etsprivate.platform.PlatformContext as Context
 import app.etsprivate.platform.httpClient
+import app.etsprivate.platform.plainText
+import app.etsprivate.platform.platformName
+import app.etsprivate.platform.prefs
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.statement.readRawBytes
+import kotlin.concurrent.Volatile
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
-import app.etsprivate.json.JSONArray
-import app.etsprivate.json.JSONObject
+import kotlinx.coroutines.withContext
 
 object FinalExams {
     private const val PAGE = "https://www.etsmtl.ca/etudier-a-lets/horaire-des-examens-finaux"
@@ -51,18 +53,18 @@ object FinalExams {
         if (isFinalExam(title)) sittings(context, session, acronym).firstOrNull()?.date else null
 
     fun isFinalExam(title: String): Boolean {
-        val plain = app.etsprivate.platform.plainText(title).trim()
+        val plain = plainText(title).trim()
         return "final" in plain && ("exam" in plain || plain == "final")
     }
 
     private suspend fun get(url: String): ByteArray? = runCatching {
-        val response = httpClient.get(url) { header("User-Agent", "ETS+ (${app.etsprivate.platform.platformName})") }
+        val response = httpClient.get(url) { header("User-Agent", "ETS+ (${platformName})") }
         if (response.status.value in 200..299) response.readRawBytes() else null
     }.getOrNull()
 
     private class Stored(val url: String, val schedule: ExamSchedulePdf.Schedule)
 
-    @kotlin.concurrent.Volatile private var cached: Stored? = null
+    @Volatile private var cached: Stored? = null
 
     private fun load(context: Context): Stored? {
         cached?.let { return it }
@@ -88,7 +90,7 @@ object FinalExams {
             .put("session", stored.schedule.session)
             .put("final", stored.schedule.final)
             .put("exams", exams)
-        context.prefs(PREFS).edit().putString(KEY, root.toString()).apply()
+        context.prefs(PREFS).putString(KEY, root.toString())
         cached = stored
     }
 }

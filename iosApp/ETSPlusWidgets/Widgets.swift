@@ -192,11 +192,115 @@ struct MarksWidget: Widget {
     }
 }
 
+struct Departures: Decodable {
+    struct Trip: Decodable, Hashable {
+        let leave: Double
+        let leaveText, arriveText, line, stop, boardText, duration: String
+        let rail: Bool
+        let color: String?
+        var leaves: Date { Date(timeIntervalSince1970: leave) }
+    }
+    let title, empty: String
+    let trips: [Trip]
+
+    static func load() -> Departures? {
+        guard let dir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup),
+              let data = try? Data(contentsOf: dir.appendingPathComponent("Library/Files/transport.json"))
+        else { return nil }
+        return try? JSONDecoder().decode(Departures.self, from: data)
+    }
+}
+
+struct DeparturesEntry: TimelineEntry {
+    let date: Date
+    let departures: Departures?
+    var upcoming: [Departures.Trip] { (departures?.trips ?? []).filter { $0.leaves > date } }
+}
+
+struct DeparturesProvider: TimelineProvider {
+    func placeholder(in context: Context) -> DeparturesEntry { DeparturesEntry(date: .now, departures: nil) }
+
+    func getSnapshot(in context: Context, completion: @escaping (DeparturesEntry) -> Void) {
+        completion(DeparturesEntry(date: .now, departures: Departures.load()))
+    }
+
+    func getTimeline(in context: Context, completion: @escaping (Timeline<DeparturesEntry>) -> Void) {
+        let departures = Departures.load()
+        let times = (departures?.trips ?? []).map(\.leaves).filter { $0 > .now }
+        let entries = [DeparturesEntry(date: .now, departures: departures)] + times.map { DeparturesEntry(date: $0, departures: departures) }
+        let next = ([Date.now.addingTimeInterval(30 * 60)] + times.suffix(1)).max()!
+        completion(Timeline(entries: entries, policy: .after(next)))
+    }
+}
+
+private struct LineBadge: View {
+    let trip: Departures.Trip
+    var body: some View {
+        HStack(spacing: 3) {
+            Image(systemName: trip.rail ? "tram.fill" : (trip.line.isEmpty ? "figure.walk" : "bus.fill")).font(.caption)
+            if !trip.line.isEmpty {
+                Text(trip.line)
+                    .font(.caption.weight(.bold))
+                    .padding(.horizontal, 5).padding(.vertical, 1)
+                    .background(RoundedRectangle(cornerRadius: 4).fill(trip.color.map { Color(hex: $0) } ?? Color.secondary.opacity(0.2)))
+                    .foregroundStyle(trip.color == nil ? Color.primary : Color.white)
+            }
+        }
+    }
+}
+
+struct DeparturesView: View {
+    let entry: DeparturesEntry
+    @Environment(\.widgetFamily) private var family
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Header(title: entry.departures?.title ?? "ÉTS+")
+            if let first = entry.upcoming.first {
+                HStack(alignment: .firstTextBaseline) {
+                    LineBadge(trip: first)
+                    Spacer()
+                    Text(first.leaves, style: .relative).font(.headline).monospacedDigit().lineLimit(1)
+                }
+                Text([first.stop.isEmpty ? nil : first.stop, first.boardText.isEmpty ? nil : first.boardText].compactMap { $0 }.joined(separator: " · "))
+                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                Text("\(first.leaveText) – \(first.arriveText) · \(first.duration)").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                if family != .systemSmall {
+                    ForEach(entry.upcoming.dropFirst().prefix(2), id: \.self) { trip in
+                        HStack {
+                            LineBadge(trip: trip)
+                            Text("\(trip.leaveText) – \(trip.arriveText)").font(.caption).lineLimit(1)
+                            Spacer()
+                            Text(trip.duration).font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                Spacer(minLength: 0)
+            } else {
+                Spacer()
+                Text(entry.departures?.empty ?? "").font(.footnote).foregroundStyle(.secondary)
+                Spacer()
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+}
+
+struct DeparturesWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "departures", provider: DeparturesProvider()) { DeparturesView(entry: $0).widgetBackground() }
+            .configurationDisplayName("widget_departures")
+            .description("widget_departures_about")
+            .supportedFamilies([.systemSmall, .systemMedium])
+    }
+}
+
 @main
 struct ETSPlusWidgets: WidgetBundle {
     var body: some Widget {
         ClassesWidget()
         ProgressWidget()
         MarksWidget()
+        DeparturesWidget()
     }
 }

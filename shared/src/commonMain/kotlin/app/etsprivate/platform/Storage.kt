@@ -7,7 +7,12 @@ expect object Storage {
 
     fun read(path: String): String?
     fun write(path: String, text: String)
+
     fun delete(path: String)
+
+    fun rename(path: String, to: String)
+
+    fun modifiedAt(path: String): Long
 
     fun list(dir: String): List<String>
 }

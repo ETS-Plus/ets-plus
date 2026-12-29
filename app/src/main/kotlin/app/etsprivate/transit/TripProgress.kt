@@ -1,5 +1,9 @@
 package app.etsprivate.transit
 
+import kotlin.math.atan2
+import kotlin.math.cos
+import app.etsprivate.transport.LatLng
+
 fun cumulativeMeters(points: List<LatLng>): List<Double> {
     val out = ArrayList<Double>(points.size)
     var total = 0.0
@@ -22,17 +26,6 @@ fun alongMeters(points: List<LatLng>, position: LatLng): Double {
             bestOff = off
             best = cumulative[i] + (cumulative[i + 1] - cumulative[i]) * fraction
         }
-    }
-    return best
-}
-
-fun offLineMeters(points: List<LatLng>, position: LatLng): Double {
-    if (points.isEmpty()) return Double.MAX_VALUE
-    if (points.size == 1) return distanceMeters(points[0], position)
-    var best = Double.MAX_VALUE
-    for (i in 0 until points.size - 1) {
-        val (point, _) = nearestOnSegment(points[i], points[i + 1], position)
-        best = minOf(best, distanceMeters(point, position))
     }
     return best
 }
@@ -81,14 +74,14 @@ fun bearingAtMeters(points: List<LatLng>, meters: Double): Float? {
 }
 
 private fun bearingBetween(a: LatLng, b: LatLng): Float {
-    val squeeze = kotlin.math.cos(Math.toRadians((a.lat + b.lat) / 2))
+    val squeeze = cos(Math.toRadians((a.lat + b.lat) / 2))
     val dx = (b.lng - a.lng) * squeeze
     val dy = b.lat - a.lat
-    return ((Math.toDegrees(kotlin.math.atan2(dx, dy)) + 360) % 360).toFloat()
+    return ((Math.toDegrees(atan2(dx, dy)) + 360) % 360).toFloat()
 }
 
 internal fun nearestOnSegment(start: LatLng, end: LatLng, position: LatLng): Pair<LatLng, Double> {
-    val squeeze = kotlin.math.cos(Math.toRadians((start.lat + end.lat) / 2))
+    val squeeze = cos(Math.toRadians((start.lat + end.lat) / 2))
     val ax = start.lng * squeeze
     val ay = start.lat
     val bx = end.lng * squeeze

@@ -1,6 +1,6 @@
 package app.etsprivate.transit
 
-import app.etsprivate.R
+import android.content.Context
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,47 +21,36 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import app.etsprivate.res.R
+import app.etsprivate.res.StringKey
+import app.etsprivate.res.stringResource
 import app.etsprivate.settings.Settings
 import app.etsprivate.ui.ConfirmDialog
-import app.etsprivate.ui.ExpressivePage
+import app.etsprivate.ui.LoadingSpinner
 import app.etsprivate.ui.SettingsGroup
 import app.etsprivate.ui.SettingsItem
 import app.etsprivate.ui.Trailing
 import app.etsprivate.ui.groupColor
+import app.etsprivate.ui.theme.Spacing
 import kotlinx.coroutines.launch
+import app.etsprivate.settings.MapTheme
 
-internal enum class TransportSettingsCategory(val labelRes: Int) {
+internal enum class TransportSettingsCategory(val label: StringKey) {
     NAVIGATION(R.string.settings_transit_section_navigation),
     MAP(R.string.settings_transit_section_map),
     STATS(R.string.settings_transit_stats),
 }
 
 @Composable
-fun TransportSettingsPage() {
-    var open by remember { mutableStateOf<TransportSettingsCategory?>(null) }
-    val dispatcher = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
-    val page = open
-    if (page == null) {
-        ExpressivePage(title = pluginString(R.string.tab_transit), onBack = { dispatcher?.onBackPressed() }) {
-            TransportSettingsRoot(onOpen = { open = it })
-        }
-        return
-    }
-    androidx.activity.compose.BackHandler { open = null }
-    ExpressivePage(title = pluginString(page.labelRes), onBack = { open = null }) {
-        TransportSettingsSub(page)
-    }
-}
-
-@Composable
 internal fun TransportSettingsRoot(onOpen: (TransportSettingsCategory) -> Unit) {
     SettingsGroup {
         TransportSettingsCategory.entries.forEach { entry ->
-            row { SettingsItem(it, title = pluginString(entry.labelRes), trailing = Trailing.Chevron, onClick = { onOpen(entry) }) }
+            row { SettingsItem(it, title = stringResource(entry.label), trailing = Trailing.Chevron, onClick = { onOpen(entry) }) }
         }
     }
 }
@@ -80,13 +67,13 @@ internal fun TransportSettingsSub(page: TransportSettingsCategory) {
 @Composable
 private fun MapSettings() {
     val context = LocalContext.current
-    var mode by remember { mutableStateOf(TransportSettings.mapTheme(context)) }
-    SettingsGroup(header = pluginString(R.string.settings_map_appearance)) {
+    var mode by remember { mutableStateOf(Settings.mapTheme(context)) }
+    SettingsGroup(header = stringResource(R.string.settings_map_appearance)) {
         MapTheme.entries.forEach { entry ->
             row {
                 SettingsItem(
-                    it, title = pluginString(entry.labelRes), trailing = Trailing.Radio(mode == entry),
-                    onClick = { mode = entry; TransportSettings.setMapTheme(context, entry) },
+                    it, title = stringResource(entry.label), trailing = Trailing.Radio(mode == entry),
+                    onClick = { mode = entry; Settings.setMapTheme(context, entry) },
                 )
             }
         }
@@ -102,13 +89,13 @@ private fun NavigationDuringTripSettings() {
     SettingsGroup {
         row {
             SettingsItem(
-                it, title = pluginString(R.string.settings_prepare_on_wifi),
+                it, title = stringResource(R.string.settings_prepare_on_wifi),
                 trailing = Trailing.Toggle(prepareOnWifi) { on -> prepareOnWifi = on; Settings.setPrepareTripsOnWifi(context, on) },
             )
         }
         row {
             SettingsItem(
-                it, title = pluginString(R.string.settings_map_lock_screen), summary = pluginString(R.string.settings_map_lock_screen_hint),
+                it, title = stringResource(R.string.settings_map_lock_screen), summary = stringResource(R.string.settings_map_lock_screen_hint),
                 trailing = Trailing.Toggle(onLockScreen) { on -> onLockScreen = on; Settings.setMapOnLockScreen(context, on) },
             )
         }
@@ -121,9 +108,9 @@ private fun GetOffAlertSettings() {
     val context = LocalContext.current
     var bus by remember { mutableStateOf(Settings.getBusAlerts(context)) }
     var metro by remember { mutableStateOf(Settings.getMetroAlerts(context)) }
-    SettingsGroup(header = pluginString(R.string.settings_transit_alerts)) {
-        row { SettingsItem(it, title = pluginString(R.string.settings_transit_alert_bus), trailing = Trailing.Toggle(bus) { on -> bus = on; Settings.setBusAlerts(context, on) }) }
-        row { SettingsItem(it, title = pluginString(R.string.settings_transit_alert_metro), trailing = Trailing.Toggle(metro) { on -> metro = on; Settings.setMetroAlerts(context, on) }) }
+    SettingsGroup(header = stringResource(R.string.settings_transit_alerts)) {
+        row { SettingsItem(it, title = stringResource(R.string.settings_transit_alert_bus), trailing = Trailing.Toggle(bus) { on -> bus = on; Settings.setBusAlerts(context, on) }) }
+        row { SettingsItem(it, title = stringResource(R.string.settings_transit_alert_metro), trailing = Trailing.Toggle(metro) { on -> metro = on; Settings.setMetroAlerts(context, on) }) }
     }
 }
 
@@ -137,21 +124,21 @@ private fun DelayStatsSettings() {
     val onTime = remember(reload, tracking) { TripStats.onTime(context) }
     val counted = late + onTime > 0
 
-    SettingsGroup(footer = pluginString(R.string.settings_transit_stats_hint)) {
+    SettingsGroup(footer = stringResource(R.string.settings_transit_stats_hint)) {
         row {
             SettingsItem(
-                it, title = pluginString(R.string.settings_transit_stats_track),
+                it, title = stringResource(R.string.settings_transit_stats_track),
                 trailing = Trailing.Toggle(tracking) { on -> tracking = on; Settings.setTrackDelays(context, on) },
             )
         }
     }
-    SettingsGroup(footer = if (counted) null else pluginString(R.string.settings_transit_stats_empty)) {
-        row { CountRow(it, pluginString(R.string.settings_transit_stats_on_time), onTime, MaterialTheme.colorScheme.onSurface) }
-        row { CountRow(it, pluginString(R.string.settings_transit_stats_late), late, MaterialTheme.colorScheme.error) }
+    SettingsGroup(footer = if (counted) null else stringResource(R.string.settings_transit_stats_empty)) {
+        row { CountRow(it, stringResource(R.string.settings_transit_stats_on_time), onTime, MaterialTheme.colorScheme.onSurface) }
+        row { CountRow(it, stringResource(R.string.settings_transit_stats_late), late, MaterialTheme.colorScheme.error) }
         if (counted) {
             row {
                 SettingsItem(
-                    it, title = pluginString(R.string.settings_transit_stats_clear),
+                    it, title = stringResource(R.string.settings_transit_stats_clear),
                     trailing = Trailing.None, onClick = { confirmingClear = true },
                 )
             }
@@ -160,21 +147,21 @@ private fun DelayStatsSettings() {
 
     if (confirmingClear) {
         ConfirmDialog(
-            title = pluginString(R.string.settings_transit_stats_clear_title),
+            title = stringResource(R.string.settings_transit_stats_clear_title),
             onDismissRequest = { confirmingClear = false },
-            confirmLabel = pluginString(R.string.action_reset),
+            confirmLabel = stringResource(R.string.action_reset),
             onConfirm = {
                 TripStats.clear(context)
                 confirmingClear = false
                 reload++
             },
-            dismissLabel = pluginString(R.string.action_cancel),
+            dismissLabel = stringResource(R.string.action_cancel),
         ) {}
     }
 }
 
 @Composable
-private fun CountRow(shape: Shape, label: String, count: Int, color: androidx.compose.ui.graphics.Color) {
+private fun CountRow(shape: Shape, label: String, count: Int, color: Color) {
     SettingsItem(
         shape, title = label,
         trailing = Trailing.Custom {
@@ -209,17 +196,17 @@ private fun OfflineMapSettings() {
     fun start(region: MapRegion) = MapDownloads.start(context, region, dark)
 
     SettingsGroup(
-        header = pluginString(R.string.transit_map_offline),
-        footer = if (stored > 0) pluginString(R.string.transit_map_stored, formatBytes(stored)) else pluginString(R.string.transit_map_offline_hint),
+        header = stringResource(R.string.transit_map_offline),
+        footer = if (stored > 0) stringResource(R.string.transit_map_stored, formatBytes(stored)) else stringResource(R.string.transit_map_offline_hint),
     ) {
         MapDownload.REGIONS.forEach { region ->
             row { shape ->
                 RegionRow(
                     shape = shape,
-                    title = pluginString(region.labelRes),
+                    title = stringResource(region.label),
                     detail = when {
-                        downloading == region.id -> pluginString(R.string.transit_map_downloading, percent)
-                        region.id in kept -> pluginString(R.string.transit_map_kept)
+                        downloading == region.id -> stringResource(R.string.transit_map_downloading, percent)
+                        region.id in kept -> stringResource(R.string.transit_map_kept)
                         else -> null
                     },
                     busy = downloading == region.id || !known,
@@ -239,24 +226,24 @@ private fun OfflineMapSettings() {
 
     confirmingMobile?.let { region ->
         ConfirmDialog(
-            title = pluginString(R.string.transit_map_mobile_title),
+            title = stringResource(R.string.transit_map_mobile_title),
             onDismissRequest = { confirmingMobile = null },
-            confirmLabel = pluginString(R.string.transit_map_download),
+            confirmLabel = stringResource(R.string.transit_map_download),
             onConfirm = {
                 confirmingMobile = null
                 start(region)
             },
-            dismissLabel = pluginString(R.string.action_cancel),
+            dismissLabel = stringResource(R.string.action_cancel),
         ) {
-            Text(pluginString(R.string.transit_map_mobile_message))
+            Text(stringResource(R.string.transit_map_mobile_message))
         }
     }
 
     confirmingDelete?.let { region ->
         ConfirmDialog(
-            title = pluginString(region.labelRes),
+            title = stringResource(region.label),
             onDismissRequest = { confirmingDelete = null },
-            confirmLabel = pluginString(R.string.action_delete_forever),
+            confirmLabel = stringResource(R.string.action_delete_forever),
             onConfirm = {
                 confirmingDelete = null
                 scope.launch {
@@ -265,9 +252,9 @@ private fun OfflineMapSettings() {
                     refresh++
                 }
             },
-            dismissLabel = pluginString(R.string.action_cancel),
+            dismissLabel = stringResource(R.string.action_cancel),
         ) {
-            Text(pluginString(R.string.transit_map_delete_confirm))
+            Text(stringResource(R.string.transit_map_delete_confirm))
         }
     }
 }
@@ -292,7 +279,7 @@ private fun RegionRow(
             .background(groupColor)
             .combinedClickable(enabled = enabled, onLongClick = onHold, onClick = onTap)
             .heightIn(min = if (detail != null) 72.dp else 56.dp)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = Spacing.oneHalf, vertical = Spacing.default),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
@@ -300,10 +287,10 @@ private fun RegionRow(
             detail?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
         if (busy) {
-            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+            LoadingSpinner()
         } else {
             Text(
-                pluginString(action.labelRes),
+                stringResource(action.label),
                 style = MaterialTheme.typography.labelLarge,
                 color = when {
                     !action.enabled -> MaterialTheme.colorScheme.onSurfaceVariant
@@ -315,7 +302,7 @@ private fun RegionRow(
     }
 }
 
-private fun actionFor(context: android.content.Context, region: MapRegion, held: Boolean): RegionAction {
+private fun actionFor(context: Context, region: MapRegion, held: Boolean): RegionAction {
     if (!held) return RegionAction(R.string.transit_map_download, true)
     val fetched = Settings.getMapRegionFetched(context, region.id)
 
@@ -330,6 +317,6 @@ private fun formatBytes(bytes: Long): String = when {
     else -> "%d ko".format(bytes / 1_000)
 }
 
-private data class RegionAction(val labelRes: Int, val enabled: Boolean)
+private data class RegionAction(val label: StringKey, val enabled: Boolean)
 
 private const val REFRESH_AFTER_MS = 30L * 24 * 60 * 60 * 1000

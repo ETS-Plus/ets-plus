@@ -1,12 +1,14 @@
 package app.etsprivate.ets
 
-import app.etsprivate.platform.PlatformContext as Context
-import app.etsprivate.platform.prefs
-import app.etsprivate.platform.edit
 import androidx.compose.runtime.mutableIntStateOf
 import app.etsprivate.json.JSONArray
 import app.etsprivate.json.JSONObject
+import app.etsprivate.platform.PlatformContext as Context
+import app.etsprivate.platform.prefs
+import app.etsprivate.time.localToday
 import kotlin.math.abs
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
 
 object GradeDates {
     private const val PREFS = "grade_dates"
@@ -67,8 +69,8 @@ object GradeDates {
         write(context, stored.copy(extras = stored.extras.filterNot { it.id == id }))
     }
 
-    @OptIn(kotlin.uuid.ExperimentalUuidApi::class)
-    fun newId(): String = kotlin.uuid.Uuid.random().toString()
+    @OptIn(ExperimentalUuidApi::class)
+    fun newId(): String = Uuid.random().toString()
 
     private data class Grade(
         val session: String,
@@ -131,10 +133,7 @@ object GradeDates {
             extra.end?.let { item.put("end", it) }
             extras.put(item)
         }
-        context.prefs(PREFS)
-            .edit()
-            .putString(KEY, JSONObject().put("grades", grades).put("extra", extras).toString())
-            .apply()
+        context.prefs(PREFS).putString(KEY, JSONObject().put("grades", grades).put("extra", extras).toString())
         revisionState.intValue++
     }
 }
@@ -262,20 +261,9 @@ fun hourSpan(hour: Int): Pair<String, String> {
     return clockText(start * 60) to clockText((start + 1) * 60)
 }
 
-fun isoToday(): String = app.etsprivate.time.localToday().toString()
-
-fun isoToPickerMillis(iso: String): Long? {
-    if (!isIsoDate(iso)) return null
-    return app.etsprivate.time.parseIsoDate(iso)?.let { it.toEpochDays() * 86_400_000L }
-}
-
-fun pickerMillisToIso(millis: Long): String {
-    return kotlinx.datetime.LocalDate.fromEpochDays(floorDivLong(millis, 86_400_000L)).toString()
-}
+fun isoToday(): String = localToday().toString()
 
 private fun JSONArray?.objects(): List<JSONObject> {
     if (this == null) return emptyList()
     return (0 until length()).mapNotNull { index -> optJSONObject(index) }
 }
-
-private fun floorDivLong(a: Long, b: Long): Long = (if (a % b != 0L && (a < 0) != (b < 0)) a / b - 1 else a / b)

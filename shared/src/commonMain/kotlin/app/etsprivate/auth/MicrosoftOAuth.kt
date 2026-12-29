@@ -109,7 +109,7 @@ object MicrosoftOAuth {
             throw OAuthException(json.optString("error_description", body).take(400), json.optString("error").ifBlank { null })
         }
         val accessToken = json.optString("access_token", "")
-        if (accessToken.isEmpty()) throw OAuthException("No access_token in response: ${body.take(400)}")
+        if (accessToken.isEmpty()) throw OAuthException("No access_token in response")
         val idToken = json.optString("id_token", "").ifBlank { null }
         return TokenSet(
             accessToken = accessToken,

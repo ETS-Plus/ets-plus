@@ -1,53 +1,40 @@
-@file:OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+@file:OptIn(ExperimentalComposeUiApi::class)
 
 package app.etsprivate.settings
 
-import app.etsprivate.ui.platform.platformContext
-import kotlinx.coroutines.IO
-
-import app.etsprivate.ui.platform.PlatformSettings
-
-import app.etsprivate.ui.pointedAt
-import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.layout.height
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.DirectionsBus
-import androidx.compose.material.icons.outlined.Extension
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Logout
-import androidx.compose.material.icons.outlined.Mail
-import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.School
-import androidx.compose.material.icons.outlined.StarBorder
-import androidx.compose.material.icons.outlined.SystemUpdate
-import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.DirectionsBus
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Logout
+import androidx.compose.material.icons.outlined.Mail
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.School
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.SystemUpdate
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,47 +42,74 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.backhandler.BackHandler
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
-import app.etsprivate.res.stringResource
 import androidx.compose.ui.unit.dp
-import app.etsprivate.res.R
 import app.etsprivate.auth.TokenStore
 import app.etsprivate.cache.MemoryCache
 import app.etsprivate.cache.loadCached
+import app.etsprivate.compat.Date
+import app.etsprivate.compat.Locale
+import app.etsprivate.compat.SimpleDateFormat
+import app.etsprivate.ets.EtsSections
+import app.etsprivate.mail.MAIL_ACCOUNT
 import app.etsprivate.mail.MailFolderInfo
 import app.etsprivate.mail.MailFolderRole
+import app.etsprivate.mail.MailSignature
 import app.etsprivate.mail.OutlookImap
+import app.etsprivate.mail.SignatureMode
 import app.etsprivate.mail.decodeFolderInfos
 import app.etsprivate.mail.defaultFolderOrder
 import app.etsprivate.mail.encodeFolderInfos
 import app.etsprivate.mail.folderIcon
 import app.etsprivate.mail.folderLabel
+import app.etsprivate.platform.plainText
+import app.etsprivate.res.R
+import app.etsprivate.res.StringKey
+import app.etsprivate.res.stringResource
 import app.etsprivate.ui.AppBottomSheet
-import app.etsprivate.ui.ConfirmDialog
 import app.etsprivate.ui.AppFeedback
+import app.etsprivate.ui.ClearButton
+import app.etsprivate.ui.Clock
+import app.etsprivate.ui.ClockMode
+import app.etsprivate.ui.ConfirmDialog
 import app.etsprivate.ui.ExpressivePage
 import app.etsprivate.ui.FullScreenLoading
+import app.etsprivate.ui.GroupFooter
 import app.etsprivate.ui.GroupHeader
+import app.etsprivate.ui.GroupMargin
 import app.etsprivate.ui.IconColors
+import app.etsprivate.ui.PlainField
+import app.etsprivate.ui.PointedSetting
 import app.etsprivate.ui.SettingsGroup
 import app.etsprivate.ui.SettingsItem
 import app.etsprivate.ui.Trailing
 import app.etsprivate.ui.groupColor
+import app.etsprivate.ui.pageColor
+import app.etsprivate.ui.platform.PlatformSettings
+import app.etsprivate.ui.platform.platformContext
+import app.etsprivate.ui.pointedAt
 import app.etsprivate.ui.rememberDelayedLoading
+import app.etsprivate.ui.rememberSectionScroll
+import app.etsprivate.ui.theme.Spacing
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private enum class SettingsCategory(val labelRes: app.etsprivate.res.StringKey, val icon: ImageVector) {
+private enum class SettingsCategory(val labelRes: StringKey, val icon: ImageVector) {
     GENERAL(R.string.settings_general, Icons.Outlined.Tune),
     ETS(R.string.tab_ets, Icons.Outlined.School),
     MAIL(R.string.tab_mail, Icons.Outlined.Mail),
     TRANSPORT(R.string.tab_transit, Icons.Outlined.DirectionsBus),
     NOTIFICATIONS(R.string.settings_notifications, Icons.Outlined.Notifications),
-    MODULES(R.string.settings_modules, Icons.Outlined.Extension),
     UPDATE(R.string.settings_update, Icons.Outlined.SystemUpdate),
     ABOUT(R.string.settings_about, Icons.Outlined.Info),
     ;
@@ -103,7 +117,6 @@ private enum class SettingsCategory(val labelRes: app.etsprivate.res.StringKey, 
     val available: Boolean
         get() = when (this) {
             TRANSPORT -> PlatformSettings.transport != null
-            MODULES -> PlatformSettings.modules != null
             UPDATE -> PlatformSettings.update != null
             NOTIFICATIONS -> PlatformSettings.background != null
             else -> true
@@ -112,25 +125,23 @@ private enum class SettingsCategory(val labelRes: app.etsprivate.res.StringKey, 
 
 const val PAGE_KEY = "settings/page"
 const val MAIL_PAGE_KEY = "settings/mailPage"
-const val PLUGIN_PAGE_KEY = "settings/pluginPage"
 const val GENERAL_PAGE_KEY = "settings/generalPage"
-const val ETS_PAGE_KEY = "settings/etsPage"
 const val TRANSPORT_PAGE_KEY = "settings/transportPage"
 const val NOTIFICATIONS_PAGE_KEY = "settings/notificationsPage"
 
-private enum class GeneralSettingsCategory(val labelRes: app.etsprivate.res.StringKey) {
+private enum class GeneralSettingsCategory(val labelRes: StringKey) {
     NAVIGATION(R.string.settings_navigation),
     THEME(R.string.settings_theme),
     LANGUAGE(R.string.settings_language),
     CLOCK(R.string.settings_clock),
 }
 
-private enum class NotificationSettingsCategory(val labelRes: app.etsprivate.res.StringKey) {
+private enum class NotificationSettingsCategory(val labelRes: StringKey) {
     MAIL(R.string.settings_notifications_mail),
     ETS(R.string.settings_notifications_ets),
 }
 
-private enum class MailSettingsCategory(val labelRes: app.etsprivate.res.StringKey) {
+private enum class MailSettingsCategory(val labelRes: StringKey) {
     SWIPE(R.string.settings_mail_swipe_actions),
     FOLDERS(R.string.settings_mail_manage_folders),
     SIGNATURE(R.string.settings_mail_signature),
@@ -145,46 +156,27 @@ fun SettingsScreen(
 ) {
     var category by remember { mutableStateOf(MemoryCache.get<SettingsCategory>(PAGE_KEY)) }
     var mailSubcategory by remember { mutableStateOf(MemoryCache.get<MailSettingsCategory>(MAIL_PAGE_KEY)) }
-
-    var modulePage by remember { mutableStateOf(MemoryCache.get<String>(PLUGIN_PAGE_KEY)) }
     var generalSubcategory by remember { mutableStateOf(MemoryCache.get<GeneralSettingsCategory>(GENERAL_PAGE_KEY)) }
     var notificationsPage by remember { mutableStateOf(MemoryCache.get<NotificationSettingsCategory>(NOTIFICATIONS_PAGE_KEY)) }
     LaunchedEffect(notificationsPage) { MemoryCache.put(NOTIFICATIONS_PAGE_KEY, notificationsPage) }
-    LaunchedEffect(category, mailSubcategory, modulePage, generalSubcategory) {
+    LaunchedEffect(category, mailSubcategory, generalSubcategory) {
         MemoryCache.put(PAGE_KEY, category)
         MemoryCache.put(MAIL_PAGE_KEY, mailSubcategory)
-        MemoryCache.put(PLUGIN_PAGE_KEY, modulePage)
         MemoryCache.put(GENERAL_PAGE_KEY, generalSubcategory)
     }
 
-    LaunchedEffect(app.etsprivate.ui.PointedSetting.title) {
-        if (app.etsprivate.ui.PointedSetting.title != null) {
-            kotlinx.coroutines.delay(2_500)
-            app.etsprivate.ui.PointedSetting.title = null
+    LaunchedEffect(PointedSetting.title) {
+        if (PointedSetting.title != null) {
+            delay(2_500)
+            PointedSetting.title = null
         }
     }
 
-    val modulePages = PlatformSettings.modulePages()
     var transportPage by remember { mutableStateOf(MemoryCache.get<String>(TRANSPORT_PAGE_KEY)) }
     LaunchedEffect(transportPage) { MemoryCache.put(TRANSPORT_PAGE_KEY, transportPage) }
-    modulePage?.let { openId ->
-        val entry = modulePages.firstOrNull { it.id == openId }
-        if (entry == null) {
-            modulePage = null
-        } else {
-            BackHandler { modulePage = null }
-
-            Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
-                entry.content()
-            }
-            return
-        }
-    }
-
     val current = category
     if (current == null) {
         val context = platformContext()
-
         val shown = SettingsCategory.entries.filter { it.available }
         val entries = shown.map { entry ->
             SettingsEntry(
@@ -192,34 +184,28 @@ fun SettingsScreen(
                 label = stringResource(entry.labelRes),
                 icon = entry.icon,
                 onClick = { category = entry },
-                badge = when (entry) {
-                    SettingsCategory.UPDATE -> PlatformSettings.updateBadge()
-                    SettingsCategory.MODULES -> PlatformSettings.modulesBadge(context)
-                    else -> false
-                },
+                badge = entry == SettingsCategory.UPDATE && PlatformSettings.updateBadge(),
             )
-        } + modulePages.map { page ->
-            SettingsEntry(id = page.id, label = page.name, icon = page.icon, onClick = { modulePage = page.id })
         }
         val scroll = rememberScrollState()
 
         var query by remember { mutableStateOf("") }
         BackHandler(enabled = query.isNotEmpty()) { query = "" }
         val targets = settingsTargets()
-        Column(modifier = Modifier.fillMaxSize().background(app.etsprivate.ui.pageColor)) {
+        Column(modifier = Modifier.fillMaxSize().background(pageColor)) {
             SettingsSearchField(query, onQuery = { query = it })
             if (query.isNotBlank()) {
                 val found = remember(query, targets) { searchSettings(query, targets) }
-                Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 24.dp)) {
+                Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = Spacing.half, bottom = Spacing.double)) {
                     if (found.isEmpty()) {
                         Text(
                             stringResource(R.string.settings_search_nothing),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = app.etsprivate.ui.GroupMargin + 16.dp, vertical = 12.dp),
+                            modifier = Modifier.padding(horizontal = GroupMargin + Spacing.oneHalf, vertical = Spacing.default),
                         )
                     } else {
-                        app.etsprivate.ui.SettingsGroup {
+                        SettingsGroup {
                             found.forEach { target ->
                                 row { shape ->
                                     SettingsItem(
@@ -234,7 +220,7 @@ fun SettingsScreen(
                                             query = ""
 
                                             val ownPage = target.general != null || target.mail != null || target.transport != null || target.notifications != null
-                                            app.etsprivate.ui.PointedSetting.title = target.title.takeIf { target.path.isNotBlank() && !ownPage }
+                                            PointedSetting.title = target.title.takeIf { target.path.isNotBlank() && !ownPage }
                                             category = target.category
                                             generalSubcategory = target.general
                                             mailSubcategory = target.mail
@@ -249,7 +235,7 @@ fun SettingsScreen(
                 }
                 return@Column
             }
-            Column(modifier = Modifier.fillMaxSize().verticalScroll(scroll).padding(top = 8.dp, bottom = 24.dp)) {
+            Column(modifier = Modifier.fillMaxSize().verticalScroll(scroll).padding(top = Spacing.half, bottom = Spacing.double)) {
             SettingsList(entries, scroll) { entry ->
                 val colour = IconColors[(entry.id.hashCode()).mod(IconColors.size)]
                 SettingsItem(
@@ -271,7 +257,7 @@ fun SettingsScreen(
     val generalSub = generalSubcategory
     if (current == SettingsCategory.GENERAL && generalSub != null) {
         BackHandler { generalSubcategory = null }
-        val scroll = app.etsprivate.ui.rememberSectionScroll()
+        val scroll = rememberSectionScroll()
         ExpressivePage(title = stringResource(generalSub.labelRes), onBack = { generalSubcategory = null }, scroll = scroll) {
             when (generalSub) {
                 GeneralSettingsCategory.NAVIGATION -> PlatformSettings.navigation?.invoke(scroll)
@@ -286,7 +272,7 @@ fun SettingsScreen(
     val notificationsSub = notificationsPage
     if (current == SettingsCategory.NOTIFICATIONS && notificationsSub != null) {
         BackHandler { notificationsPage = null }
-        val scroll = app.etsprivate.ui.rememberSectionScroll()
+        val scroll = rememberSectionScroll()
         ExpressivePage(title = stringResource(notificationsSub.labelRes), onBack = { notificationsPage = null }, scroll = scroll) {
             IntervalSettings(notificationsSub)
         }
@@ -307,7 +293,7 @@ fun SettingsScreen(
     val mailSub = mailSubcategory
     if (current == SettingsCategory.MAIL && mailSub != null) {
         BackHandler { mailSubcategory = null }
-        val scroll = app.etsprivate.ui.rememberSectionScroll()
+        val scroll = rememberSectionScroll()
         ExpressivePage(title = stringResource(mailSub.labelRes), onBack = { mailSubcategory = null }, scroll = scroll) {
             when (mailSub) {
                 MailSettingsCategory.SWIPE -> MailSwipeSettings()
@@ -319,7 +305,7 @@ fun SettingsScreen(
     }
 
     BackHandler { category = null }
-    val scroll = app.etsprivate.ui.rememberSectionScroll()
+    val scroll = rememberSectionScroll()
     ExpressivePage(title = stringResource(current.labelRes), onBack = { category = null }, scroll = scroll) {
         when (current) {
             SettingsCategory.GENERAL -> GeneralSettings(currentTheme, onOpen = { generalSubcategory = it })
@@ -331,7 +317,6 @@ fun SettingsScreen(
                 onOpenSignature = { mailSubcategory = MailSettingsCategory.SIGNATURE },
             )
             SettingsCategory.NOTIFICATIONS -> NotificationSettings(onOpen = { notificationsPage = it })
-            SettingsCategory.MODULES -> PlatformSettings.modules?.invoke()
             SettingsCategory.UPDATE -> PlatformSettings.update?.invoke()
             SettingsCategory.ABOUT -> AboutScreen()
         }
@@ -341,6 +326,7 @@ fun SettingsScreen(
 @Composable
 private fun SignOutGroup(label: String, account: String) {
     val context = platformContext()
+    val scope = rememberCoroutineScope()
     var confirming by remember { mutableStateOf(false) }
     val signedOutMessage = stringResource(R.string.settings_signed_out)
     SettingsGroup {
@@ -352,12 +338,14 @@ private fun SignOutGroup(label: String, account: String) {
             onDismissRequest = { confirming = false },
             confirmLabel = stringResource(R.string.action_sign_out),
             onConfirm = {
-                TokenStore.clear(context, account)
+                AccountData.signOut(context, account)
+                scope.launch { PlatformSettings.refreshWidgets(context) }
                 confirming = false
                 AppFeedback.show(signedOutMessage)
             },
             dismissLabel = stringResource(R.string.action_cancel),
         ) {
+            Text(stringResource(if (account == "ets") R.string.settings_sign_out_ets_erases else R.string.settings_sign_out_mail_erases))
         }
     }
 }
@@ -370,23 +358,23 @@ private fun EtsAccountSettings(pageScroll: ScrollState) {
     }
 
     ReorderableColumn(
-        items = app.etsprivate.ets.EtsSections.ordered(context),
+        items = EtsSections.ordered(context),
         key = { it.id },
         rowHeight = 56.dp,
         grip = false,
         scroll = pageScroll,
-        onOrder = { app.etsprivate.ets.EtsSections.reorder(context, it) },
+        onOrder = { EtsSections.reorder(context, it) },
     ) { section ->
-        var shown by remember(section) { mutableStateOf(app.etsprivate.ets.EtsSections.shown(context, section)) }
+        var shown by remember(section) { mutableStateOf(EtsSections.shown(context, section)) }
         SettingsItem(
             shape = RectangleShape,
-            title = app.etsprivate.res.stringResource(section.labelRes),
-            trailing = Trailing.Toggle(shown) { shown = it; app.etsprivate.ets.EtsSections.setShown(context, section, it) },
+            title = stringResource(section.labelRes),
+            trailing = Trailing.Toggle(shown) { shown = it; EtsSections.setShown(context, section, it) },
             modifier = Modifier.requiredHeight(56.dp),
         )
     }
-    app.etsprivate.ui.GroupFooter(stringResource(R.string.settings_hold_to_move))
-    Box(modifier = Modifier.padding(bottom = 12.dp))
+    GroupFooter(stringResource(R.string.settings_hold_to_move))
+    Box(modifier = Modifier.padding(bottom = Spacing.default))
     GradesScaleSettings()
     SignOutGroup(stringResource(R.string.settings_sign_out_ets), account = "ets")
 }
@@ -399,64 +387,50 @@ private fun NotificationSettings(onOpen: (NotificationSettingsCategory) -> Unit)
 
     val background = PlatformSettings.background ?: return
     var unrestricted by remember { mutableStateOf(background.allowed(context)) }
-    var explaining by remember { mutableStateOf(false) }
     background.OnResume {
         unrestricted = background.allowed(context)
-
-        if (unrestricted) {
-            background.scheduleMail(context)
-            explaining = false
-        }
+        if (unrestricted) background.scheduleMail(context)
     }
 
-    val mailShown = if (unrestricted) mailInterval else MailPollInterval.MANUAL
-    val etsShown = if (unrestricted) etsInterval else MailPollInterval.MANUAL
     SettingsGroup(footer = lastChecked(background.lastMail(context), background.lastEts(context))) {
         row {
             SettingsItem(
-                it, title = stringResource(R.string.settings_notifications_mail), summary = mailPollIntervalLabel(mailShown),
+                it, title = stringResource(R.string.settings_notifications_mail), summary = mailPollIntervalLabel(mailInterval),
                 trailing = Trailing.Chevron,
-                onClick = { if (unrestricted) onOpen(NotificationSettingsCategory.MAIL) else explaining = true },
+                onClick = { onOpen(NotificationSettingsCategory.MAIL) },
             )
         }
         row {
             SettingsItem(
-                it, title = stringResource(R.string.settings_notifications_ets), summary = mailPollIntervalLabel(etsShown),
+                it, title = stringResource(R.string.settings_notifications_ets), summary = mailPollIntervalLabel(etsInterval),
                 trailing = Trailing.Chevron,
-                onClick = { if (unrestricted) onOpen(NotificationSettingsCategory.ETS) else explaining = true },
+                onClick = { onOpen(NotificationSettingsCategory.ETS) },
+            )
+        }
+
+        if (!unrestricted) row {
+            SettingsItem(
+                it, title = stringResource(R.string.settings_notifications_background),
+                summary = stringResource(R.string.settings_notifications_background_why),
+                trailing = Trailing.Chevron,
+                onClick = { background.requestAllowed(context) },
             )
         }
     }
-
-    if (explaining) BackgroundChecksSheet(onDismiss = { explaining = false })
 }
 
 @Composable
 private fun lastChecked(mail: Long, ets: Long): String {
-    val format = app.etsprivate.compat.SimpleDateFormat(app.etsprivate.ui.Clock.withTime(platformContext(), "d MMM HH:mm"), app.etsprivate.compat.Locale.getDefault())
+    val format = SimpleDateFormat(Clock.withTime(platformContext(), "d MMM HH:mm"), Locale.getDefault())
     val at = maxOf(mail, ets)
-    return if (at > 0) stringResource(R.string.settings_mail_last_checked, format.format(app.etsprivate.compat.Date(at)))
+    return if (at > 0) stringResource(R.string.settings_mail_last_checked, format.format(Date(at)))
     else stringResource(R.string.settings_mail_never_checked)
-}
-
-@Composable
-private fun BackgroundChecksSheet(onDismiss: () -> Unit) {
-    val context = platformContext()
-    ConfirmDialog(
-        title = stringResource(R.string.settings_notifications_background),
-        onDismissRequest = onDismiss,
-        confirmLabel = stringResource(R.string.settings_notifications_background_action),
-        onConfirm = { PlatformSettings.background?.requestAllowed(context) },
-        dismissLabel = stringResource(R.string.action_cancel),
-    ) {
-        Text(stringResource(R.string.settings_notifications_background_why))
-    }
 }
 
 @Composable
 private fun GeneralSettings(currentTheme: AppThemeMode, onOpen: (GeneralSettingsCategory) -> Unit) {
     val context = platformContext()
-    val clock = remember { app.etsprivate.ui.Clock.mode(context) }
+    val clock = remember { Clock.mode(context) }
     SettingsGroup {
         if (PlatformSettings.navigation != null) {
             row { SettingsItem(it, title = stringResource(R.string.settings_navigation), trailing = Trailing.Chevron, onClick = { onOpen(GeneralSettingsCategory.NAVIGATION) }) }
@@ -495,17 +469,17 @@ private fun GeneralSettings(currentTheme: AppThemeMode, onOpen: (GeneralSettings
 @Composable
 private fun ClockSettings() {
     val context = platformContext()
-    var clock by remember { mutableStateOf(app.etsprivate.ui.Clock.mode(context)) }
+    var clock by remember { mutableStateOf(Clock.mode(context)) }
     SettingsGroup {
-        app.etsprivate.ui.ClockMode.entries.forEach { mode ->
+        ClockMode.entries.forEach { mode ->
             row {
                 SettingsItem(
                     it, title = clockLabel(mode), trailing = Trailing.Radio(clock == mode),
                     onClick = {
-                        app.etsprivate.ui.Clock.setMode(context, mode)
+                        Clock.setMode(context, mode)
                         clock = mode
 
-                        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch {
+                        CoroutineScope(Dispatchers.Default).launch {
                             PlatformSettings.refreshWidgets(context)
                         }
                     },
@@ -544,20 +518,20 @@ private fun IntervalSettings(which: NotificationSettingsCategory) {
 }
 
 @Composable
-private fun clockLabel(mode: app.etsprivate.ui.ClockMode): String = when (mode) {
-    app.etsprivate.ui.ClockMode.SYSTEM -> stringResource(R.string.settings_language_system)
-    app.etsprivate.ui.ClockMode.H24 -> stringResource(R.string.settings_clock_24)
-    app.etsprivate.ui.ClockMode.H12 -> stringResource(R.string.settings_clock_12)
+private fun clockLabel(mode: ClockMode): String = when (mode) {
+    ClockMode.SYSTEM -> stringResource(R.string.settings_language_system)
+    ClockMode.H24 -> stringResource(R.string.settings_clock_24)
+    ClockMode.H12 -> stringResource(R.string.settings_clock_12)
 }
 
 @Composable
 private fun MailSettingsRoot(onOpenSwipe: () -> Unit, onOpenFolders: () -> Unit, onOpenSignature: () -> Unit) {
     val context = platformContext()
     val swipe = if (Settings.getMailSwipeEnabled(context)) R.string.settings_on else R.string.settings_off
-    val signature = when (app.etsprivate.mail.MailSignature.mode(context)) {
-        app.etsprivate.mail.SignatureMode.DEFAULT -> R.string.settings_mail_signature_default
-        app.etsprivate.mail.SignatureMode.CUSTOM -> R.string.settings_mail_signature_custom
-        app.etsprivate.mail.SignatureMode.NONE -> R.string.settings_mail_signature_none
+    val signature = when (MailSignature.mode(context)) {
+        SignatureMode.DEFAULT -> R.string.settings_mail_signature_default
+        SignatureMode.CUSTOM -> R.string.settings_mail_signature_custom
+        SignatureMode.NONE -> R.string.settings_mail_signature_none
     }
     SettingsGroup {
         row { SettingsItem(it, title = stringResource(R.string.settings_mail_swipe_actions), summary = stringResource(swipe), trailing = Trailing.Chevron, onClick = onOpenSwipe) }
@@ -574,7 +548,7 @@ private fun MailSettingsRoot(onOpenSwipe: () -> Unit, onOpenFolders: () -> Unit,
         }
         row { MailKeepRow(it) }
     }
-    SignOutGroup(stringResource(R.string.settings_sign_out_mail), account = "mail")
+    SignOutGroup(stringResource(R.string.settings_sign_out_mail), account = MAIL_ACCOUNT)
 }
 
 @Composable
@@ -589,7 +563,7 @@ private fun MailKeepRow(shape: Shape) {
             .clip(shape)
             .background(groupColor, shape)
             .pointedAt(stringResource(R.string.settings_mail_keep))
-            .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp),
+            .padding(start = Spacing.oneHalf, end = Spacing.oneHalf, top = 14.dp, bottom = Spacing.quarter),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.settings_mail_keep), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
@@ -612,24 +586,24 @@ private fun MailKeepRow(shape: Shape) {
 @Composable
 private fun MailSignatureSettings() {
     val context = platformContext()
-    var mode by remember { mutableStateOf(app.etsprivate.mail.MailSignature.mode(context)) }
-    var custom by remember { mutableStateOf(app.etsprivate.mail.MailSignature.custom(context)) }
+    var mode by remember { mutableStateOf(MailSignature.mode(context)) }
+    var custom by remember { mutableStateOf(MailSignature.custom(context)) }
     var editing by remember { mutableStateOf(false) }
-    val preview = remember(mode, custom, StudentName.revision) { app.etsprivate.mail.MailSignature.text(context) }
-    fun choose(next: app.etsprivate.mail.SignatureMode) {
+    val preview = remember(mode, custom, StudentName.revision) { MailSignature.text(context) }
+    fun choose(next: SignatureMode) {
         mode = next
-        app.etsprivate.mail.MailSignature.setMode(context, next)
-        if (next == app.etsprivate.mail.SignatureMode.CUSTOM && custom.isBlank()) editing = true
+        MailSignature.setMode(context, next)
+        if (next == SignatureMode.CUSTOM && custom.isBlank()) editing = true
     }
     SettingsGroup {
         listOf(
-            app.etsprivate.mail.SignatureMode.DEFAULT to R.string.settings_mail_signature_default,
-            app.etsprivate.mail.SignatureMode.CUSTOM to R.string.settings_mail_signature_custom,
-            app.etsprivate.mail.SignatureMode.NONE to R.string.settings_mail_signature_none,
+            SignatureMode.DEFAULT to R.string.settings_mail_signature_default,
+            SignatureMode.CUSTOM to R.string.settings_mail_signature_custom,
+            SignatureMode.NONE to R.string.settings_mail_signature_none,
         ).forEach { (option, label) ->
             row { SettingsItem(it, title = stringResource(label), trailing = Trailing.Radio(mode == option), onClick = { choose(option) }) }
         }
-        if (mode == app.etsprivate.mail.SignatureMode.CUSTOM) {
+        if (mode == SignatureMode.CUSTOM) {
             row { SettingsItem(it, title = stringResource(R.string.settings_mail_signature_edit), trailing = Trailing.Chevron, onClick = { editing = true }) }
         }
     }
@@ -645,13 +619,13 @@ private fun MailSignatureSettings() {
             onDismissRequest = { editing = false },
             confirmLabel = stringResource(R.string.action_save),
             onConfirm = {
-                app.etsprivate.mail.MailSignature.setCustom(context, typed)
+                MailSignature.setCustom(context, typed)
                 custom = typed.trimEnd()
                 editing = false
             },
             dismissLabel = stringResource(R.string.action_cancel),
         ) {
-            androidx.compose.material3.OutlinedTextField(value = typed, onValueChange = { typed = it }, minLines = 3, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = typed, onValueChange = { typed = it }, minLines = 3, modifier = Modifier.fillMaxWidth())
         }
     }
 }
@@ -687,7 +661,7 @@ private fun MailSwipeSettings() {
 @Composable
 private fun MailFolderSettings(pageScroll: ScrollState) {
     val context = platformContext()
-    val tokens = remember { TokenStore.load(context, "mail") }
+    val tokens = remember { TokenStore.load(context, MAIL_ACCOUNT) }
     val email = tokens?.email.orEmpty()
 
     var allFolders by remember { mutableStateOf(MemoryCache.get<List<MailFolderInfo>>("mail/folders/$email").orEmpty()) }
@@ -698,7 +672,6 @@ private fun MailFolderSettings(pageScroll: ScrollState) {
         if (tokens == null) return@LaunchedEffect
         try {
             loadCached(
-                context = context,
                 key = "mail/folders/$email",
                 decode = ::decodeFolderInfos,
                 encode = ::encodeFolderInfos,
@@ -731,7 +704,7 @@ private fun MailFolderSettings(pageScroll: ScrollState) {
             stringResource(R.string.not_signed_in_mail),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 32.dp),
+            modifier = Modifier.padding(horizontal = Spacing.triple),
         )
         return
     }
@@ -759,8 +732,8 @@ private fun MailFolderSettings(pageScroll: ScrollState) {
             modifier = Modifier.requiredHeight(56.dp),
         )
     }
-    app.etsprivate.ui.GroupFooter(stringResource(R.string.settings_hold_to_move))
-    Box(modifier = Modifier.padding(bottom = 12.dp))
+    GroupFooter(stringResource(R.string.settings_hold_to_move))
+    Box(modifier = Modifier.padding(bottom = Spacing.default))
     if (disabled.isNotEmpty()) {
         SettingsGroup(header = stringResource(R.string.settings_mail_folders_other)) {
             disabled.forEach { info ->
@@ -909,7 +882,6 @@ private fun settingsTargets(): List<SettingsTarget> {
         add(SettingsTarget(stringResource(R.string.settings_notifications_mail), notifications, SettingsCategory.NOTIFICATIONS, notifications = NotificationSettingsCategory.MAIL, words = "alertes courriels nouveaux fréquence vérifier alerts mail new frequency check"))
         add(SettingsTarget(stringResource(R.string.settings_notifications_ets), notifications, SettingsCategory.NOTIFICATIONS, notifications = NotificationSettingsCategory.ETS, words = "alertes notes nouvelles résultats alerts grades marks new"))
         add(SettingsTarget(stringResource(R.string.settings_notifications_background), notifications, SettingsCategory.NOTIFICATIONS, words = "batterie arrière-plan restriction optimisation battery background"))
-        add(SettingsTarget(stringResource(R.string.settings_modules), "", SettingsCategory.MODULES, words = "modules extensions plugins opus carte installer install"))
         add(SettingsTarget(stringResource(R.string.settings_update), "", SettingsCategory.UPDATE, words = "mise à jour version nouvelle télécharger update download new"))
         add(SettingsTarget(stringResource(R.string.settings_about), "", SettingsCategory.ABOUT, words = "à propos crédits licences version auteur about credits licences licenses author"))
         add(SettingsTarget(general, "", SettingsCategory.GENERAL, words = "général general"))
@@ -922,7 +894,7 @@ private fun settingsTargets(): List<SettingsTarget> {
 }
 
 private fun fold(text: String): String =
-    app.etsprivate.platform.plainText(text)
+    plainText(text)
 
 private fun matchesWord(typed: String, word: String): Boolean {
     if (word.startsWith(typed)) return true
@@ -966,38 +938,15 @@ private fun SettingsSearchField(query: String, onQuery: (String) -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 8.dp)
+            .padding(start = Spacing.oneHalf, end = Spacing.oneHalf, top = 20.dp, bottom = Spacing.half)
             .height(48.dp)
-            .clip(androidx.compose.foundation.shape.CircleShape)
-            .background(app.etsprivate.ui.groupColor)
-            .padding(start = 16.dp, end = 4.dp),
+            .clip(CircleShape)
+            .background(groupColor)
+            .padding(start = Spacing.oneHalf, end = Spacing.quarter),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Outlined.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        androidx.compose.foundation.text.BasicTextField(
-            value = query,
-            onValueChange = onQuery,
-            singleLine = true,
-            textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
-            cursorBrush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary),
-            decorationBox = { field ->
-                Box(contentAlignment = Alignment.CenterStart) {
-                    if (query.isEmpty()) {
-                        Text(
-                            stringResource(R.string.settings_search),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    field()
-                }
-            },
-            modifier = Modifier.weight(1f).padding(start = 12.dp),
-        )
-        if (query.isNotEmpty()) {
-            androidx.compose.material3.IconButton(onClick = { onQuery("") }) {
-                Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.action_clear))
-            }
-        }
+        PlainField(query, onQuery, stringResource(R.string.settings_search), Modifier.weight(1f).padding(start = Spacing.default))
+        if (query.isNotEmpty()) ClearButton { onQuery("") }
     }
 }

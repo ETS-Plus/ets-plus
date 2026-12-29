@@ -1,12 +1,16 @@
 package app.etsprivate.mail.proto
 
-expect class MailSocket(host: String, port: Int, tls: Boolean, timeoutMillis: Int = 30_000) {
+expect class MailSocket(host: String, port: Int, tls: Boolean) {
     fun startTls()
     fun write(bytes: ByteArray)
 
     fun read(buffer: ByteArray): Int
     fun close()
 }
+
+internal const val CONNECT_TIMEOUT = 30_000
+
+internal const val QUIET_TIMEOUT = 120_000
 
 class MailReader(private val socket: MailSocket) {
     private val buffer = ByteArray(64 * 1024)

@@ -4,9 +4,7 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.DirectionsBus
-import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Grade
 import androidx.compose.material.icons.filled.Mail
 import androidx.compose.material.icons.filled.Map
@@ -15,9 +13,7 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.CreditCard
 import androidx.compose.material.icons.outlined.DirectionsBus
-import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.Grade
 import androidx.compose.material.icons.outlined.Mail
 import androidx.compose.material.icons.outlined.Map
@@ -41,9 +37,7 @@ private val faces: Map<String, Pair<ImageVector, ImageVector>> by lazy {
         Icons.Outlined.Mail to Icons.Filled.Mail,
         Icons.Outlined.Settings to Icons.Filled.Settings,
         Icons.Outlined.DirectionsBus to Icons.Filled.DirectionsBus,
-        Icons.Outlined.CreditCard to Icons.Filled.CreditCard,
         Icons.Outlined.Map to Icons.Filled.Map,
-        Icons.Outlined.Extension to Icons.Filled.Extension,
     ).associateBy { it.first.name.substringAfterLast('.') }
 }
 

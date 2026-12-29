@@ -1,6 +1,7 @@
 package app.etsprivate.auth
 
 import android.net.Uri
+import android.util.Log
 import android.webkit.WebView
 
 object AdfsFixes {
@@ -9,8 +10,8 @@ object AdfsFixes {
     fun apply(view: WebView?, tag: String, pageUrl: String?) {
         if (Uri.parse(pageUrl).host != ADFS_HOST) return
         view?.evaluateJavascript(FIX_VIEWPORT_JS, null)
-        view?.evaluateJavascript(FIX_ADFS_LAYOUT_JS) { result -> android.util.Log.d(tag, "adfsLayout $result") }
-        view?.evaluateJavascript(FORCE_VISIBLE_JS) { result -> android.util.Log.d(tag, "forceVisible $result") }
+        view?.evaluateJavascript(FIX_ADFS_LAYOUT_JS) { result -> Log.d(tag, "adfsLayout $result") }
+        view?.evaluateJavascript(FORCE_VISIBLE_JS) { result -> Log.d(tag, "forceVisible $result") }
     }
 }
 

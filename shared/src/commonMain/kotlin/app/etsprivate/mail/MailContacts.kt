@@ -1,10 +1,12 @@
 package app.etsprivate.mail
 
-import app.etsprivate.platform.PlatformContext as Context
-import app.etsprivate.platform.prefs
-import app.etsprivate.platform.edit
+import app.etsprivate.ets.currentCourseAcronyms
 import app.etsprivate.json.JSONArray
 import app.etsprivate.json.JSONObject
+import app.etsprivate.platform.PlatformContext as Context
+import app.etsprivate.platform.prefs
+import app.etsprivate.settings.Settings
+import app.etsprivate.time.nowMillis
 
 data class MailContact(
     val name: String,
@@ -34,7 +36,7 @@ object MailContacts {
 
     fun remember(context: Context, addresses: List<String>) {
         if (addresses.isEmpty()) return
-        val now = app.etsprivate.time.nowMillis()
+        val now = nowMillis()
         val known = all(context).associateBy { it.address.lowercase() }.toMutableMap()
         addresses.forEach { raw ->
             val (name, address) = split(raw)
@@ -59,7 +61,7 @@ object MailContacts {
                     .put("times", it.times),
             )
         }
-        prefs(context).edit().putString(KEY, array.toString()).apply()
+        prefs(context).putString(KEY, array.toString())
     }
 
     fun matching(context: Context, typed: String, limit: Int = 4): List<MailContact> {
@@ -68,8 +70,8 @@ object MailContacts {
         fun matches(contact: MailContact) =
             contact.address.lowercase().contains(needle) || contact.name.lowercase().contains(needle)
 
-        val everyCourse = app.etsprivate.settings.Settings.getTeachersFromEveryCourse(context)
-        val thisTerm = app.etsprivate.ets.currentCourseAcronyms(context)
+        val everyCourse = Settings.getTeachersFromEveryCourse(context)
+        val thisTerm = currentCourseAcronyms(context)
 
         val taught = ClassContacts.all(context).filter { teacher ->
             everyCourse || thisTerm.isEmpty() || teacher.from.orEmpty().uppercase() in thisTerm
@@ -139,7 +141,7 @@ object ClassContacts {
                     .put("from", it.from.orEmpty()),
             )
         }
-        prefs(context).edit().putString(KEY, array.toString()).apply()
+        prefs(context).putString(KEY, array.toString())
     }
 
     private fun prefs(context: Context) = context.prefs(PREFS)

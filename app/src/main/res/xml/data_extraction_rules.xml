@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="sharedpref" path="settings.xml" />
+        <include domain="sharedpref" path="app_settings.xml" />
+        <include domain="sharedpref" path="grade_dates.xml" />
+        <include domain="sharedpref" path="mail_signature.xml" />
+        <include domain="sharedpref" path="transit_trips.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="oauth_tokens.xml" />
+        <exclude domain="file" path="unsent-drafts" />
+    </device-transfer>
+</data-extraction-rules>

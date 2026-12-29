@@ -1,27 +1,26 @@
 package app.etsprivate.compat
 
+import app.etsprivate.platform.plainText
 import app.etsprivate.time.formatDate
 import app.etsprivate.time.nowMillis
+import kotlin.time.Instant
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone as KZone
 import kotlinx.datetime.isoDayNumber
-import kotlinx.datetime.offsetAt
 import kotlinx.datetime.number
+import kotlinx.datetime.offsetIn
 import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
-import kotlin.time.Instant
 
 class Locale(val language: String) {
     companion object {
         val US = Locale("en")
         val ENGLISH = Locale("en")
-        val CANADA = Locale("en")
         val FRENCH = Locale("fr")
-        val CANADA_FRENCH = Locale("fr")
 
         fun getDefault() = if (app.etsprivate.platform.isFrench()) FRENCH else ENGLISH
     }
@@ -69,8 +68,6 @@ class Calendar private constructor(private var zone: KZone, millis: Long) {
         const val THURSDAY = 5
         const val FRIDAY = 6
         const val SATURDAY = 7
-        const val JANUARY = 0
-        const val DECEMBER = 11
 
         fun getInstance() = Calendar(KZone.currentSystemDefault(), nowMillis())
         fun getInstance(zone: TimeZone) = Calendar(zone.zone, nowMillis())
@@ -119,7 +116,7 @@ class Calendar private constructor(private var zone: KZone, millis: Long) {
     }
 
     private fun offsetAt(millis: Long): Long =
-        zone.offsetAt(Instant.fromEpochMilliseconds(millis)).totalSeconds * 1000L
+        Instant.fromEpochMilliseconds(millis).offsetIn(zone).totalSeconds * 1000L
 
     private fun dow(date: LocalDate) = date.dayOfWeek.isoDayNumber % 7 + 1
 
@@ -333,4 +330,4 @@ object DateFormat {
         SimpleDateFormat(if (locale.isFrench) "d MMM yyyy" else "MMM d, yyyy", locale)
 }
 
-fun frenchCollator(): Comparator<String> = compareBy<String> { app.etsprivate.platform.plainText(it) }.thenBy { it.lowercase() }
+fun frenchCollator(): Comparator<String> = compareBy<String> { plainText(it) }.thenBy { it.lowercase() }

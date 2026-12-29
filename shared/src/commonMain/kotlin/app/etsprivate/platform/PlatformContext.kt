@@ -2,8 +2,6 @@ package app.etsprivate.platform
 
 expect abstract class PlatformContext
 
-expect fun PlatformContext.prefs(name: String): Prefs
-
-expect fun PlatformContext.attach()
+fun PlatformContext.prefs(name: String) = Prefs(name)
 
 expect val PlatformContext.appContext: PlatformContext

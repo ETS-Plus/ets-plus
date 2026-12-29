@@ -1,5 +1,8 @@
 package app.etsprivate.transit
 
+import app.etsprivate.transport.LatLng
+import app.etsprivate.transport.Place
+
 data class MetroStation(val name: String, val lat: Double, val lng: Double) {
     val point: LatLng get() = LatLng(lat, lng)
 }

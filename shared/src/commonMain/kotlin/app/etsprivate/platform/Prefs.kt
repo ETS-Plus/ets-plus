@@ -15,3 +15,8 @@ expect class Prefs(name: String) {
     fun remove(key: String)
     fun clear()
 }
+
+inline fun <reified T : Enum<T>> Prefs.getEnum(key: String, default: T): T {
+    val name = getString(key, null)
+    return enumValues<T>().firstOrNull { it.name == name } ?: default
+}

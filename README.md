@@ -7,7 +7,7 @@ Ton horaire, tes notes et tes courriels de l'ÉTS, dans une seule app pour Andro
 Pas de compte à créer, pas de serveur entre toi et l'école. Tu te connectes avec ton compte ÉTS et c'est tout.
 
 - [Google Play](https://play.google.com/store/apps/details?id=ca.synocti.etsplus)
-- App Store, bientôt
+- [App Store](https://apps.apple.com/ca/app/id6843851250)
 - [APK](https://github.com/ETS-Plus/ets-plus/releases/latest), qui se met à jour tout seul
 - [ets.synocti.ca](https://ets.synocti.ca)
 

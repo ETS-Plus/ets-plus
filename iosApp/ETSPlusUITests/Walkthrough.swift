@@ -24,7 +24,7 @@ final class Walkthrough: XCTestCase {
 
     private func allowNotifications() {
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        for label in ["Allow", "Autoriser"] {
+        for label in ["Allow", "Allow While Using App", "Autoriser", "Autoriser lorsque l’app est active"] {
             let button = springboard.buttons[label]
             if button.waitForExistence(timeout: 3) { button.tap(); break }
         }
@@ -52,17 +52,28 @@ final class Walkthrough: XCTestCase {
         scroll(up: false)
         back()
 
-        tap(0.5, 0.92, wait: 3)
+        tap(0.375, 0.92, wait: 3)
         tap(0.5, 0.24, wait: 4)
         scroll(up: true)
         back()
 
-        tap(0.84, 0.92, wait: 2.5)
+        tap(0.625, 0.92, wait: 2)
+        allowNotifications()
+        Thread.sleep(forTimeInterval: 3)
+        tap(0.17, 0.162, wait: 2.5)
+        tap(0.5, 0.17, wait: 6)
+        tap(0.5, 0.33, wait: 5)
+        scroll(up: true)
+        scroll(up: false)
+        tap(0.085, 0.10, wait: 2.5)
+        tap(0.07, 0.093, wait: 2.5)
+
+        tap(0.875, 0.92, wait: 2.5)
         tap(0.5, 0.29, wait: 3)
         back()
         tap(0.5, 0.57, wait: 3)
         back()
 
-        tap(0.16, 0.92, wait: 3)
+        tap(0.125, 0.92, wait: 3)
     }
 }

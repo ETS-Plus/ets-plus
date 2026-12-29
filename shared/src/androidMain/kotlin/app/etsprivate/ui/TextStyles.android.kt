@@ -1,4 +1,6 @@
 package app.etsprivate.ui
 
-actual fun noFontPadding(): androidx.compose.ui.text.PlatformTextStyle? =
-    androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false)
+import androidx.compose.ui.text.PlatformTextStyle
+
+actual fun noFontPadding(): PlatformTextStyle? =
+    PlatformTextStyle(includeFontPadding = false)

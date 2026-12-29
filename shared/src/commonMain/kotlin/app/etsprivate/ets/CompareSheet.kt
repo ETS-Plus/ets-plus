@@ -1,9 +1,5 @@
 package app.etsprivate.ets
 
-import app.etsprivate.platform.edit
-import app.etsprivate.platform.prefs
-import app.etsprivate.ui.platform.platformContext
-
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -11,6 +7,8 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -24,11 +22,11 @@ import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.PersonAdd
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,27 +39,39 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
-import app.etsprivate.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import app.etsprivate.res.R
+import app.etsprivate.auth.TokenStore
+import app.etsprivate.compat.Date
+import app.etsprivate.compat.DateFormat
+import app.etsprivate.compat.Locale
 import app.etsprivate.mail.ClassContacts
 import app.etsprivate.mail.MailContact
 import app.etsprivate.mail.MailContacts
+import app.etsprivate.mail.avatarInitials
+import app.etsprivate.platform.PlatformContext
+import app.etsprivate.platform.prefs
+import app.etsprivate.res.R
+import app.etsprivate.res.stringResource
 import app.etsprivate.ui.AppBottomSheet
 import app.etsprivate.ui.AppFeedback
 import app.etsprivate.ui.ConfirmDialog
 import app.etsprivate.ui.ExpressiveSwitch
+import app.etsprivate.ui.GroupGap
+import app.etsprivate.ui.IconColors
+import app.etsprivate.ui.LoadingSpinner
 import app.etsprivate.ui.groupColor
 import app.etsprivate.ui.groupShape
+import app.etsprivate.ui.platform.platformContext
+import app.etsprivate.ui.theme.Spacing
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import app.etsprivate.compat.DateFormat
-import app.etsprivate.compat.Date
 
 private fun isStudent(address: String) = address.lowercase().endsWith("@ens.etsmtl.ca")
 
@@ -73,28 +83,26 @@ class CompareOverlay(
 
     val examsByDate: Map<String, List<CalendarExam>> = emptyMap(),
 ) {
-    val initial: String get() = app.etsprivate.mail.avatarInitials(name)
+    val initial: String get() = avatarInitials(name)
 }
 
 private object CompareChoice {
-    private fun prefs(context: app.etsprivate.platform.PlatformContext) =
+    private fun prefs(context: PlatformContext) =
         context.prefs("schedule_shares")
 
     var revision by mutableStateOf(0)
         private set
 
-    fun hidden(context: app.etsprivate.platform.PlatformContext): Set<String> =
+    fun hidden(context: PlatformContext): Set<String> =
         prefs(context).getStringSet("unselected", emptySet()).orEmpty().toSet()
 
-    fun setHidden(context: app.etsprivate.platform.PlatformContext, next: Set<String>) {
-        val edit = prefs(context).edit()
-        if (next.isEmpty()) edit.remove("unselected") else edit.putStringSet("unselected", HashSet(next))
-        edit.apply()
+    fun setHidden(context: PlatformContext, next: Set<String>) {
+        if (next.isEmpty()) prefs(context).remove("unselected") else prefs(context).putStringSet("unselected", HashSet(next))
         revision++
     }
 }
 
-private fun personColor(index: Int): Color = app.etsprivate.ui.IconColors[index % app.etsprivate.ui.IconColors.size]
+private fun personColor(index: Int): Color = IconColors[index % IconColors.size]
 
 @Composable
 fun rememberCompareOverlays(): List<CompareOverlay> {
@@ -118,14 +126,14 @@ fun CompareSheet(onDismiss: () -> Unit) {
     val context = platformContext()
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
-    val locale = app.etsprivate.compat.Locale.getDefault()
+    val locale = Locale.getDefault()
     val sentMessage = stringResource(R.string.compare_sent)
     val sendFailedMessage = stringResource(R.string.compare_send_failed)
 
     var people by remember { mutableStateOf(ScheduleShares.people(context)) }
     val hidden = remember(CompareChoice.revision) { CompareChoice.hidden(context) }
 
-    val mailReady = remember(app.etsprivate.auth.TokenStore.revision) { ScheduleShares.mailReady(context) }
+    val mailReady = remember(TokenStore.revision) { ScheduleShares.mailReady(context) }
     var adding by remember { mutableStateOf(false) }
     var address by remember { mutableStateOf("") }
     var sendingTo by remember { mutableStateOf<String?>(null) }
@@ -141,7 +149,7 @@ fun CompareSheet(onDismiss: () -> Unit) {
         ScheduleShares.resendIfChanged(context)
         while (true) {
             ScheduleShares.receive(context)
-            kotlinx.coroutines.delay(20_000)
+            delay(20_000)
         }
     }
 
@@ -171,7 +179,7 @@ fun CompareSheet(onDismiss: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             people.isEmpty() -> Column(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
+                modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.oneHalf),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Box(
@@ -183,22 +191,22 @@ fun CompareSheet(onDismiss: () -> Unit) {
                 Text(
                     stringResource(R.string.compare_empty_title),
                     style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.padding(top = 16.dp),
+                    modifier = Modifier.padding(top = Spacing.oneHalf),
                 )
                 Text(
                     stringResource(R.string.compare_empty_text),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(top = 4.dp, bottom = 20.dp),
+                    modifier = Modifier.padding(top = Spacing.quarter, bottom = 20.dp),
                 )
                 FilledTonalButton(onClick = { adding = true }) {
                     Icon(Icons.Outlined.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Text(stringResource(R.string.compare_add_person), modifier = Modifier.padding(start = 8.dp))
+                    Text(stringResource(R.string.compare_add_person), modifier = Modifier.padding(start = Spacing.half))
                 }
             }
             else -> {
-                Column(verticalArrangement = Arrangement.spacedBy(app.etsprivate.ui.GroupGap)) {
+                Column(verticalArrangement = Arrangement.spacedBy(GroupGap)) {
                     people.forEachIndexed { index, person ->
                         val schedule = person.schedule
                         val shown = schedule != null && person.email !in hidden
@@ -217,16 +225,16 @@ fun CompareSheet(onDismiss: () -> Unit) {
                                     onLongClick = { removing = person },
                                 )
                                 .heightIn(min = 72.dp)
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                                .padding(horizontal = Spacing.oneHalf, vertical = Spacing.default),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Box(
                                 modifier = Modifier.size(40.dp).clip(CircleShape).background(personColor(index)),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Text(app.etsprivate.mail.avatarInitials(person.name), color = Color.White, style = MaterialTheme.typography.titleMedium)
+                                Text(avatarInitials(person.name), color = Color.White, style = MaterialTheme.typography.titleMedium)
                             }
-                            Column(modifier = Modifier.weight(1f).padding(start = 16.dp)) {
+                            Column(modifier = Modifier.weight(1f).padding(start = Spacing.oneHalf)) {
                                 Text(person.name, style = MaterialTheme.typography.bodyLarge)
                                 Text(
                                     when {
@@ -255,15 +263,15 @@ fun CompareSheet(onDismiss: () -> Unit) {
                     }
                 }
 
-                @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-                androidx.compose.foundation.layout.FlowRow(
-                    modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                @OptIn(ExperimentalLayoutApi::class)
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth().padding(top = Spacing.oneHalf),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.half, Alignment.End),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.half),
                 ) {
-                    androidx.compose.material3.OutlinedButton(onClick = { adding = true }) {
+                    OutlinedButton(onClick = { adding = true }) {
                         Icon(Icons.Outlined.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Text(stringResource(R.string.compare_add_person), modifier = Modifier.padding(start = 8.dp))
+                        Text(stringResource(R.string.compare_add_person), modifier = Modifier.padding(start = Spacing.half))
                     }
                 }
             }
@@ -326,9 +334,9 @@ private fun AddPerson(
     }
     val canSend = address.trim().let { it.contains('@') && it.substringAfter('@').contains('.') }
 
-    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) {
-        kotlinx.coroutines.delay(450)
+        delay(450)
         runCatching { focus.requestFocus() }
     }
     OutlinedTextField(
@@ -339,7 +347,7 @@ private fun AddPerson(
         placeholder = { Text(stringResource(R.string.compare_address_hint)) },
         trailingIcon = {
             if (sending != null && sending == address.trim().lowercase()) {
-                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                LoadingSpinner()
             } else {
                 IconButton(onClick = { onSend(address.trim().lowercase()) }, enabled = canSend && sending == null) {
                     Icon(Icons.AutoMirrored.Outlined.Send, contentDescription = stringResource(R.string.compare_send))
@@ -356,11 +364,11 @@ private fun AddPerson(
                 .fillMaxWidth()
                 .clip(MaterialTheme.shapes.medium)
                 .clickable { onAddress(contact.address) }
-                .padding(horizontal = 4.dp, vertical = 12.dp),
+                .padding(horizontal = Spacing.quarter, vertical = Spacing.default),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(Icons.Outlined.Person, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            Column(modifier = Modifier.weight(1f).padding(start = 16.dp)) {
+            Column(modifier = Modifier.weight(1f).padding(start = Spacing.oneHalf)) {
                 Text(contact.name.ifBlank { contact.address }, style = MaterialTheme.typography.bodyLarge)
                 if (contact.name.isNotBlank()) {
                     Text(contact.address, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -372,6 +380,6 @@ private fun AddPerson(
         stringResource(R.string.compare_share_explained),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(top = 8.dp),
+        modifier = Modifier.padding(top = Spacing.half),
     )
 }

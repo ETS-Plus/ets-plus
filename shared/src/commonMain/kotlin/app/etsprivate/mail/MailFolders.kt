@@ -17,10 +17,12 @@ import androidx.compose.material.icons.outlined.Report
 import androidx.compose.material.icons.outlined.StickyNote2
 import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.vector.ImageVector
 import app.etsprivate.cache.mapObjects
 import app.etsprivate.json.JSONArray
 import app.etsprivate.json.JSONObject
 import app.etsprivate.res.R
+import app.etsprivate.res.StringKey
 import app.etsprivate.res.stringResource
 
 private val DEFAULT_ROLE_ORDER = listOf(
@@ -65,7 +67,7 @@ fun folderIcon(role: MailFolderRole) = when (role) {
     MailFolderRole.OTHER -> Icons.Outlined.Folder
 }
 
-private val KNOWN_FOLDERS: Map<String, Pair<app.etsprivate.res.StringKey, androidx.compose.ui.graphics.vector.ImageVector>> = mapOf(
+private val KNOWN_FOLDERS: Map<String, Pair<StringKey, ImageVector>> = mapOf(
     "calendar" to (R.string.mail_folder_calendar to Icons.Outlined.CalendarMonth),
     "birthdays" to (R.string.mail_folder_birthdays to Icons.Outlined.Cake),
     "united states holidays" to (R.string.mail_folder_holidays to Icons.Outlined.CalendarMonth),

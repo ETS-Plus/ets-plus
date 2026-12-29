@@ -1,8 +1,7 @@
 package app.etsprivate.mail
 
-import app.etsprivate.platform.PlatformContext as Context
-
 import app.etsprivate.auth.TokenStore
+import app.etsprivate.platform.PlatformContext as Context
 import app.etsprivate.settings.StudentName
 
 object OwnName {
@@ -11,7 +10,7 @@ object OwnName {
 
     private fun mine(context: Context): String? {
         if (readAt != TokenStore.revision) {
-            address = TokenStore.load(context, "mail")?.email?.lowercase()
+            address = TokenStore.load(context, MAIL_ACCOUNT)?.email?.lowercase()
             readAt = TokenStore.revision
         }
         return address

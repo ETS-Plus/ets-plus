@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<full-backup-content>
+    <include domain="sharedpref" path="settings.xml" />
+    <include domain="sharedpref" path="app_settings.xml" />
+    <include domain="sharedpref" path="grade_dates.xml" />
+    <include domain="sharedpref" path="mail_signature.xml" />
+    <include domain="sharedpref" path="transit_trips.xml" />
+</full-backup-content>

@@ -1,6 +1,9 @@
 package app.etsprivate.platform
 
+import java.io.ByteArrayOutputStream
+import java.nio.charset.Charset
 import java.text.Normalizer
+import java.util.zip.DataFormatException
 import java.util.zip.Inflater
 
 actual fun decomposeAccents(text: String): String = Normalizer.normalize(text, Normalizer.Form.NFD)
@@ -8,7 +11,7 @@ actual fun decomposeAccents(text: String): String = Normalizer.normalize(text, N
 actual fun inflate(data: ByteArray): ByteArray {
     val inflater = Inflater()
     inflater.setInput(data)
-    val out = java.io.ByteArrayOutputStream()
+    val out = ByteArrayOutputStream()
     val buffer = ByteArray(8192)
     try {
         while (!inflater.finished()) {
@@ -16,7 +19,7 @@ actual fun inflate(data: ByteArray): ByteArray {
             if (n == 0 && (inflater.needsInput() || inflater.needsDictionary())) break
             out.write(buffer, 0, n)
         }
-    } catch (_: java.util.zip.DataFormatException) {
+    } catch (_: DataFormatException) {
     } finally {
         inflater.end()
     }
@@ -24,4 +27,4 @@ actual fun inflate(data: ByteArray): ByteArray {
 }
 
 actual fun platformDecode(bytes: ByteArray, charset: String): String? =
-    runCatching { String(bytes, java.nio.charset.Charset.forName(charset.trim().trim('"'))) }.getOrNull()
+    runCatching { String(bytes, Charset.forName(charset.trim().trim('"'))) }.getOrNull()

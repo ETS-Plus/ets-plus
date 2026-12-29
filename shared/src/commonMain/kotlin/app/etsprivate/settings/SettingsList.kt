@@ -1,20 +1,18 @@
 package app.etsprivate.settings
 
-import app.etsprivate.ui.platform.platformContext
-
-import androidx.compose.material.icons.outlined.DragHandle
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.outlined.DragHandle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -27,18 +25,25 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.positionInWindow
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import kotlinx.coroutines.delay
+import app.etsprivate.ui.GroupGap
+import app.etsprivate.ui.GroupMargin
+import app.etsprivate.ui.groupColor
+import app.etsprivate.ui.groupShape
+import app.etsprivate.ui.platform.platformContext
+import app.etsprivate.ui.theme.Spacing
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 class SettingsEntry(
     val id: String,
@@ -62,14 +67,14 @@ fun <T> ReorderableColumn(
     grip: Boolean = false,
     row: @Composable (T) -> Unit,
 ) {
-    val height = with(LocalDensity.current) { (rowHeight + app.etsprivate.ui.GroupGap).toPx() }
+    val height = with(LocalDensity.current) { (rowHeight + GroupGap).toPx() }
     val edge = with(LocalDensity.current) { 96.dp.toPx() }
     var held by remember { mutableStateOf<String?>(null) }
     var travelled by remember { mutableFloatStateOf(0f) }
 
     var finger by remember { mutableFloatStateOf(0f) }
-    var listCoords by remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
-    val rowCoords = remember { mutableMapOf<String, androidx.compose.ui.layout.LayoutCoordinates>() }
+    var listCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val rowCoords = remember { mutableMapOf<String, LayoutCoordinates>() }
 
     fun drop(id: String) {
         val start = items.indexOfFirst { key(it) == id }
@@ -106,9 +111,9 @@ fun <T> ReorderableColumn(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = app.etsprivate.ui.GroupMargin)
+            .padding(horizontal = GroupMargin)
             .onGloballyPositioned { listCoords = it },
-        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(app.etsprivate.ui.GroupGap),
+        verticalArrangement = Arrangement.spacedBy(GroupGap),
     ) {
         items.forEachIndexed { index, item ->
             val id = key(item)
@@ -123,8 +128,8 @@ fun <T> ReorderableColumn(
 
             val slide = if (held == null) 0f else sliding
             Surface(
-                color = app.etsprivate.ui.groupColor,
-                shape = app.etsprivate.ui.groupShape(index, items.size),
+                color = groupColor,
+                shape = groupShape(index, items.size),
                 shadowElevation = if (isHeld) 6.dp else 0.dp,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -164,7 +169,7 @@ fun <T> ReorderableColumn(
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier
-                            .padding(end = 12.dp)
+                            .padding(end = Spacing.default)
                             .pointerInput(id) {
                                 detectDragGestures(
                                     onDragStart = {

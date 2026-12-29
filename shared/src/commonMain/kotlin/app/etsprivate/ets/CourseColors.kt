@@ -1,6 +1,7 @@
 package app.etsprivate.ets
 
 import androidx.compose.ui.graphics.Color
+import app.etsprivate.platform.Prefs
 
 object CourseColors {
     private val palette = listOf(
@@ -11,5 +12,14 @@ object CourseColors {
 
     private val assigned = mutableMapOf<String, Color>()
 
-    fun forCourse(acronym: String): Color = assigned.getOrPut(acronym) { palette[assigned.size % palette.size] }
+    fun forCourse(acronym: String): Color = assigned.getOrPut(acronym) {
+        val prefs = Prefs("course_colors")
+        val index = prefs.getInt(acronym, -1).takeIf { it >= 0 } ?: prefs.getInt(NEXT, 0).also {
+            prefs.putInt(acronym, it)
+            prefs.putInt(NEXT, it + 1)
+        }
+        palette[index % palette.size]
+    }
+
+    private const val NEXT = "#next"
 }

@@ -1,262 +1,138 @@
 package app.etsprivate.mail
 
 import android.annotation.SuppressLint
+import android.app.Activity
+import android.content.ContentResolver
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
-import android.os.ParcelFileDescriptor
+import android.os.Build
+import android.os.Message
+import android.print.PrintAttributes
+import android.print.PrintManager
 import android.provider.OpenableColumns
+import android.text.Html
 import android.util.Base64
+import android.util.Log
+import android.view.View
+import android.view.ViewGroup
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
 import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.VideoView
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.calculatePan
-import androidx.compose.foundation.gestures.calculateZoom
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
-import androidx.compose.material.icons.automirrored.outlined.Forward
-import androidx.compose.material.icons.automirrored.outlined.Reply
-import androidx.compose.material.icons.automirrored.outlined.ReplyAll
-import androidx.compose.material.icons.automirrored.outlined.Send
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.outlined.Archive
-import androidx.compose.material.icons.outlined.ArrowDropDown
-import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.Audiotrack
-import androidx.compose.material.icons.outlined.Cake
-import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Contacts
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.Drafts
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.ExpandLess
-import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.Image
-import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
-import androidx.compose.material.icons.outlined.MarkEmailRead
-import androidx.compose.material.icons.outlined.MarkEmailUnread
-import androidx.compose.material.icons.outlined.Menu
-import androidx.compose.material.icons.outlined.MenuBook
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.MoveToInbox
-import androidx.compose.material.icons.outlined.Outbox
 import androidx.compose.material.icons.outlined.Pause
-import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.Print
-import androidx.compose.material.icons.outlined.Report
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.StarBorder
-import androidx.compose.material.icons.outlined.StickyNote2
-import androidx.compose.material.icons.outlined.TaskAlt
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DrawerValue
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalDrawerSheet
-import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.NavigationDrawerItem
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.rememberDrawerState
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withLink
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.zIndex
 import androidx.core.content.FileProvider
-import app.etsprivate.R
-import app.etsprivate.auth.MicrosoftOAuth
-import app.etsprivate.auth.OAuthException
-import app.etsprivate.auth.OAuthWebView
-import app.etsprivate.auth.TokenSet
-import app.etsprivate.auth.TokenStore
-import app.etsprivate.cache.DiskCache
-import app.etsprivate.cache.MemoryCache
-import app.etsprivate.cache.loadCached
-import app.etsprivate.cache.mapObjects
-import app.etsprivate.cache.putOrBlank
+import androidx.core.text.HtmlCompat
 import app.etsprivate.json.JSONArray
 import app.etsprivate.json.JSONObject
-import app.etsprivate.settings.LocaleHelper
-import app.etsprivate.settings.MailSwipeAction
-import app.etsprivate.settings.Settings
-import app.etsprivate.ui.AppBottomSheet
+import app.etsprivate.res.R
+import app.etsprivate.res.getString
+import app.etsprivate.res.stringResource
 import app.etsprivate.ui.AppFeedback
 import app.etsprivate.ui.AppTopBar
-import app.etsprivate.ui.CenteredMessage
-import app.etsprivate.ui.ConfirmDialog
-import app.etsprivate.ui.CopyableValue
 import app.etsprivate.ui.FullScreenLoading
 import app.etsprivate.ui.InAppBrowser
-import app.etsprivate.ui.PreparingOverlay
 import app.etsprivate.ui.ShareAsImage
-import app.etsprivate.ui.SignInPrompt
 import app.etsprivate.ui.ZoomableBox
-import app.etsprivate.ui.bleed
 import app.etsprivate.ui.rememberDelayedLoading
-import app.etsprivate.ui.theme.AppShapes
+import app.etsprivate.ui.rememberPdf
+import app.etsprivate.ui.rememberPdfPage
+import app.etsprivate.ui.sharePicture
 import app.etsprivate.ui.theme.Spacing
+import java.io.ByteArrayInputStream
 import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 
 fun installAndroidMail() {
-    MailPlatform.htmlBody = { html, images, onLinkClick, visible -> AndroidHtmlBodyView(html, images, onLinkClick, visible) }
+    MailPlatform.htmlBody = { html, pictures, images, onLinkClick, visible -> AndroidHtmlBodyView(html, pictures, images, onLinkClick, visible) }
     MailPlatform.quotedMessage = { html, text, images, modifier -> AndroidQuotedMessage(html, text, images, modifier) }
     MailPlatform.attachmentPreview = { filename, mimeType, bytes, onBack -> AndroidAttachmentPreviewScreen(filename, mimeType, bytes, onBack) }
     MailPlatform.print = { context, title, html -> androidPrintMail(context, title, html) }
     MailPlatform.openWithSystemViewer = { context, filename, mimeType, bytes -> androidOpenWithSystemViewer(context, filename, mimeType, bytes) }
     MailPlatform.openLink = { context, url, openHere -> androidOpenLinkFromMail(context, url, openHere) }
     MailPlatform.htmlText = { html ->
-        androidx.core.text.HtmlCompat.fromHtml(html, androidx.core.text.HtmlCompat.FROM_HTML_MODE_LEGACY).toString().trimEnd()
+        HtmlCompat.fromHtml(html, HtmlCompat.FROM_HTML_MODE_LEGACY).toString().trimEnd()
     }
-    MailPlatform.htmlTextCompact = { html -> android.text.Html.fromHtml(html, android.text.Html.FROM_HTML_MODE_COMPACT).toString() }
+    MailPlatform.htmlTextCompact = { html -> Html.fromHtml(html, Html.FROM_HTML_MODE_COMPACT).toString() }
     MailPlatform.saveToDownloads = { context, filename, type, bytes ->
-        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) null
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) null
         else AttachmentSaver.saveToDownloads(context, filename, type, bytes)
     }
     MailPlatform.filePicker = { onPicked ->
-        val context = androidx.compose.ui.platform.LocalContext.current
-        val scope = androidx.compose.runtime.rememberCoroutineScope()
+        val context = LocalContext.current
+        val scope = rememberCoroutineScope()
         val launcher = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
             if (uris.isEmpty()) return@rememberLauncherForActivityResult
             scope.launch {
@@ -268,33 +144,33 @@ fun installAndroidMail() {
         pick
     }
     MailPlatform.shareHtmlPicture = { context, html, name, images ->
-        val file = app.etsprivate.ui.ShareAsImage.renderOrNull(context, html, name, images)
-        if (file != null) app.etsprivate.ui.ShareAsImage.sharePng(context, file)
-        file != null
+        val picture = ShareAsImage.renderOrNull(context, html, images)
+        picture != null && sharePicture(context, picture.asImageBitmap(), name)
     }
     MailPlatform.clearNotification = { context, uid -> MailSync.clearNotification(context, uid) }
 }
 
-private var printingView: android.webkit.WebView? = null
+private var printingView: WebView? = null
 
-internal fun androidPrintMail(context: android.content.Context, title: String, html: String) {
-    val view = android.webkit.WebView(context)
+internal fun androidPrintMail(context: Context, title: String, html: String) {
+    val view = WebView(context)
     printingView = view
-    view.webViewClient = object : android.webkit.WebViewClient() {
-        override fun onPageFinished(webView: android.webkit.WebView, url: String?) {
-            var host: android.content.Context = context
-            while (host !is android.app.Activity && host is android.content.ContextWrapper) host = host.baseContext
-            val manager = host.getSystemService(android.content.Context.PRINT_SERVICE) as android.print.PrintManager
-            manager.print(title, webView.createPrintDocumentAdapter(title), android.print.PrintAttributes.Builder().build())
+    view.webViewClient = object : WebViewClient() {
+        override fun onPageFinished(webView: WebView, url: String?) {
+            var host: Context = context
+            while (host !is Activity && host is ContextWrapper) host = host.baseContext
+            val manager = host.getSystemService(Context.PRINT_SERVICE) as PrintManager
+            manager.print(title, webView.createPrintDocumentAdapter(title), PrintAttributes.Builder().build())
             printingView = null
         }
     }
     view.loadDataWithBaseURL(null, html, "text/html", "utf-8", null)
 }
 
-internal fun androidOpenWithSystemViewer(context: android.content.Context, filename: String, mimeType: String, bytes: ByteArray) {
+internal fun androidOpenWithSystemViewer(context: Context, filename: String, mimeType: String, bytes: ByteArray) {
     val dir = File(context.cacheDir, "attachments").apply { mkdirs() }
-    val file = File(dir, filename)
+
+    val file = File(dir, File(filename).name)
     file.writeBytes(bytes)
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
     val intent = Intent(Intent.ACTION_VIEW).apply {
@@ -348,13 +224,13 @@ private fun MediaPreview(filename: String, mimeType: String, bytes: ByteArray) {
         File.createTempFile("media", extension, context.cacheDir).apply { writeBytes(bytes) }
     }
     DisposableEffect(file) { onDispose { file.delete() } }
-    MediaPlayerView(android.net.Uri.fromFile(file), null, mimeType, filename)
+    MediaPlayerView(Uri.fromFile(file), null, mimeType, filename)
 }
 
 @Composable
-internal fun MediaPlayerView(uri: android.net.Uri, headers: Map<String, String>?, mimeType: String, title: String) {
+internal fun MediaPlayerView(uri: Uri, headers: Map<String, String>?, mimeType: String, title: String) {
     val audio = mimeType.startsWith("audio/")
-    var player by remember { mutableStateOf<android.widget.VideoView?>(null) }
+    var player by remember { mutableStateOf<VideoView?>(null) }
     var ready by remember(uri) { mutableStateOf(false) }
     var playing by remember(uri) { mutableStateOf(false) }
     var failed by remember(uri) { mutableStateOf(false) }
@@ -376,7 +252,7 @@ internal fun MediaPlayerView(uri: android.net.Uri, headers: Map<String, String>?
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
                 factory = { viewContext ->
-                    android.widget.VideoView(viewContext).apply {
+                    VideoView(viewContext).apply {
                         player = this
                         setOnPreparedListener {
                             duration = it.duration
@@ -385,7 +261,7 @@ internal fun MediaPlayerView(uri: android.net.Uri, headers: Map<String, String>?
                         }
                         setOnCompletionListener { playing = false }
                         setOnErrorListener { _, what, extra ->
-                            android.util.Log.i("Preview", "media failed $mimeType what=$what extra=$extra")
+                            Log.i("Preview", "media failed $mimeType what=$what extra=$extra")
                             failed = true
                             true
                         }
@@ -467,63 +343,28 @@ private fun ImagePreview(bytes: ByteArray) {
 
 @Composable
 private fun PdfPreview(bytes: ByteArray) {
-    val context = LocalContext.current
-    var pages by remember(bytes) { mutableStateOf<List<Bitmap>>(emptyList()) }
-    var pageCount by remember(bytes) { mutableStateOf(0) }
-    var failed by remember(bytes) { mutableStateOf(false) }
-
-    LaunchedEffect(bytes) {
-        val started = android.os.SystemClock.uptimeMillis()
-        val ok = withContext(Dispatchers.IO) {
-            runCatching {
-                val file = File.createTempFile("preview", ".pdf", context.cacheDir)
-                try {
-                    file.writeBytes(bytes)
-                    ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
-                        PdfRenderer(pfd).use { renderer ->
-                            withContext(Dispatchers.Main) { pageCount = renderer.pageCount }
-                            for (index in 0 until renderer.pageCount) {
-                                val bitmap = renderer.openPage(index).use { page ->
-                                    Bitmap.createBitmap(page.width * 2, page.height * 2, Bitmap.Config.ARGB_8888).also {
-                                        it.eraseColor(android.graphics.Color.WHITE)
-                                        page.render(it, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                                    }
-                                }
-                                withContext(Dispatchers.Main) { pages = pages + bitmap }
-                                if (index == 0) {
-                                    android.util.Log.i("Preview", "first of ${renderer.pageCount} pages in ${android.os.SystemClock.uptimeMillis() - started}ms")
-                                }
-                            }
-                        }
-                    }
-                } finally {
-                    file.delete()
-                }
-            }.isSuccess
-        }
-        if (!ok && pages.isEmpty()) failed = true
-    }
+    val opened = rememberPdf(bytes)
+    val pdf = opened?.getOrNull()
     when {
-        failed -> Text(
+        opened?.isFailure == true -> Text(
             stringResource(R.string.file_preview_failed),
             color = MaterialTheme.colorScheme.error,
             modifier = Modifier.padding(Spacing.double),
         )
-
-        pages.isEmpty() -> if (rememberDelayedLoading(true)) FullScreenLoading()
+        pdf == null -> if (rememberDelayedLoading(true)) FullScreenLoading()
         else -> Column(modifier = Modifier.fillMaxSize()) {
-            val pager = androidx.compose.foundation.pager.rememberPagerState { maxOf(pageCount, pages.size) }
-            val settle = androidx.compose.animation.core.spring(
-                dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy,
-                stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow,
+            val pager = androidx.compose.foundation.pager.rememberPagerState { pdf.pageCount }
+            val settle = spring(
+                dampingRatio = Spring.DampingRatioNoBouncy,
+                stiffness = Spring.StiffnessMediumLow,
                 visibilityThreshold = 0.5f,
             )
-            val fling = androidx.compose.foundation.pager.PagerDefaults.flingBehavior(
+            val fling = PagerDefaults.flingBehavior(
                 state = pager,
                 snapPositionalThreshold = 0.3f,
                 snapAnimationSpec = settle,
             )
-            androidx.compose.foundation.pager.VerticalPager(
+            VerticalPager(
                 state = pager,
                 flingBehavior = fling,
                 beyondViewportPageCount = 1,
@@ -531,13 +372,13 @@ private fun PdfPreview(bytes: ByteArray) {
                 key = { it },
             ) { index ->
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    val page = pages.getOrNull(index)
+                    val page = rememberPdfPage(pdf, index)
                     if (page == null) {
                         CircularProgressIndicator()
                     } else {
                         ZoomableBox(modifier = Modifier.fillMaxSize()) {
                             Image(
-                                page.asImageBitmap(),
+                                page,
                                 contentDescription = null,
                                 modifier = Modifier.fillMaxWidth().align(Alignment.Center),
                                 contentScale = ContentScale.FillWidth,
@@ -588,11 +429,11 @@ private fun TextPreview(filename: String, mimeType: String, bytes: ByteArray) {
         val json = mimeType.endsWith("json") || filename.endsWith(".json", ignoreCase = true)
         if (!json) raw else runCatching {
             val trimmed = raw.trim()
-            if (trimmed.startsWith("[")) app.etsprivate.json.JSONArray(trimmed).toString(2) else app.etsprivate.json.JSONObject(trimmed).toString(2)
+            if (trimmed.startsWith("[")) JSONArray(trimmed).toString(2) else JSONObject(trimmed).toString(2)
         }.getOrDefault(raw)
     }
     val code = !mimeType.startsWith("text/plain") && !mimeType.startsWith("text/markdown")
-    androidx.compose.foundation.text.selection.SelectionContainer(
+    SelectionContainer(
         modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
     ) {
         Text(
@@ -608,101 +449,83 @@ private fun bodyWebViewClient(
     inlineImages: Map<String, MailInlineImage>,
     onLinkClick: (String) -> Unit,
     onFinished: () -> Unit,
-) = object : android.webkit.WebViewClient() {
-    override fun shouldOverrideUrlLoading(view: android.webkit.WebView?, request: android.webkit.WebResourceRequest?): Boolean {
+) = object : WebViewClient() {
+    override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
         val url = request?.url?.toString() ?: return false
-        onLinkClick(url)
+
+        if (request.hasGesture()) onLinkClick(url)
         return true
     }
 
-    override fun shouldInterceptRequest(view: android.webkit.WebView?, request: android.webkit.WebResourceRequest?): android.webkit.WebResourceResponse? {
+    override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
         val url = request?.url?.toString() ?: return null
         if (!url.startsWith("cid:")) return null
         val image = inlineImages[url.removePrefix("cid:")] ?: return null
         val bytes = Base64.decode(image.base64, Base64.NO_WRAP)
-        return android.webkit.WebResourceResponse(image.mimeType, "utf-8", java.io.ByteArrayInputStream(bytes))
+        return WebResourceResponse(image.mimeType, "utf-8", ByteArrayInputStream(bytes))
     }
 
-    override fun onPageFinished(view: android.webkit.WebView?, url: String?) {
+    override fun onPageFinished(view: WebView?, url: String?) {
         onFinished()
     }
 
-    override fun onPageCommitVisible(view: android.webkit.WebView?, url: String?) {
+    override fun onPageCommitVisible(view: WebView?, url: String?) {
         onFinished()
     }
 
-    override fun onReceivedError(view: android.webkit.WebView?, request: android.webkit.WebResourceRequest?, error: android.webkit.WebResourceError?) {
-        android.util.Log.w("MailBody", "error ${error?.errorCode} ${error?.description} ${request?.url?.toString()?.take(160)}")
+    override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: WebResourceError?) {
+        Log.w("MailBody", "error ${error?.errorCode} ${error?.description} ${request?.url?.toString()?.substringBefore('?')?.take(160)}")
     }
 
-    override fun onReceivedHttpError(view: android.webkit.WebView?, request: android.webkit.WebResourceRequest?, errorResponse: android.webkit.WebResourceResponse?) {
-        android.util.Log.w("MailBody", "http ${errorResponse?.statusCode} ${request?.url?.toString()?.take(160)}")
-    }
-}
-
-private object MailDbg {
-    private var nextScreen = 0
-    fun nextScreenId() = ++nextScreen
-    fun id(view: android.webkit.WebView?) =
-        if (view == null) "none" else "v@" + Integer.toHexString(System.identityHashCode(view))
-    fun log(screen: Int, what: String) {
-        MailClock.mark("#$screen $what")
-    }
-    fun holder(what: String) {
-        MailClock.mark("   holder: $what")
+    override fun onReceivedHttpError(view: WebView?, request: WebResourceRequest?, errorResponse: WebResourceResponse?) {
+        Log.w("MailBody", "http ${errorResponse?.statusCode} ${request?.url?.toString()?.substringBefore('?')?.take(160)}")
     }
 }
 
 private object LastRenderedBody {
     private var html: String? = null
-    private var owner: android.app.Activity? = null
-    private var view: android.webkit.WebView? = null
+    private var owner: Activity? = null
+    private var view: WebView? = null
 
-    private fun activityOf(context: android.content.Context): android.app.Activity? {
-        var c: android.content.Context? = context
-        while (c is android.content.ContextWrapper) {
-            if (c is android.app.Activity) return c
+    private fun activityOf(context: Context): Activity? {
+        var c: Context? = context
+        while (c is ContextWrapper) {
+            if (c is Activity) return c
             c = c.baseContext
         }
         return null
     }
 
-    fun matches(context: android.content.Context, forHtml: String): Boolean {
-        val result = view != null && html == forHtml && owner === activityOf(context)
-        MailDbg.holder("matches=$result held=${MailDbg.id(view)} sameHtml=${html == forHtml} sameOwner=${owner === activityOf(context)}")
-        return result
+    fun matches(context: Context, forHtml: String): Boolean {
+        return view != null && html == forHtml && owner === activityOf(context)
     }
 
-    fun take(context: android.content.Context): android.webkit.WebView? {
+    fun take(context: Context): WebView? {
         if (owner !== activityOf(context)) {
             clear()
             return null
         }
 
-        val taken = view ?: run { MailDbg.holder("take -> empty"); return null }
-        MailDbg.holder("take -> ${MailDbg.id(taken)} (parent=${taken.parent != null})")
+        val taken = view ?: return null
         view = null
         html = null
         owner = null
-        (taken.parent as? android.view.ViewGroup)?.removeView(taken)
+        (taken.parent as? ViewGroup)?.removeView(taken)
         return taken
     }
 
-    fun keep(context: android.content.Context, forHtml: String, webView: android.webkit.WebView) {
-        (webView.parent as? android.view.ViewGroup)?.removeView(webView)
+    fun keep(context: Context, forHtml: String, webView: WebView) {
+        (webView.parent as? ViewGroup)?.removeView(webView)
         if (view != null && view !== webView) {
-            MailDbg.holder("keep ${MailDbg.id(webView)} REJECTED, slot has ${MailDbg.id(view)} -> destroying")
             webView.destroy()
             return
         }
-        MailDbg.holder("keep ${MailDbg.id(webView)}")
         html = forHtml
         owner = activityOf(context)
         view = webView
     }
 
     fun clear() {
-        MailDbg.holder("clear (held=${MailDbg.id(view)})")
         view?.takeIf { it.parent == null }?.destroy()
         view = null
         html = null
@@ -713,30 +536,27 @@ private object LastRenderedBody {
 @Composable
 internal fun AndroidHtmlBodyView(
     html: String,
+    pictures: Boolean,
     inlineImages: Map<String, MailInlineImage>,
     onLinkClick: (String) -> Unit,
 
     visible: Boolean = true,
 ) {
-    val screenId = remember { MailDbg.nextScreenId() }
-    val wrapped = remember(html) { wrapEmailHtml(html) }
-    MailDbg.log(screenId, "compose html=${html.length}/${wrapped.length} chars")
+    val wrapped = remember(html, pictures) { wrapEmailHtml(html, pictures) }
     val context = LocalContext.current
 
     val reusing = remember(wrapped) { LastRenderedBody.matches(context, wrapped) }
-    remember(wrapped) { MailDbg.log(screenId, "reusing=$reusing") }
 
     val loadedHtml = remember(wrapped) {
-        androidx.compose.runtime.mutableStateOf(if (reusing) wrapped else null)
+        mutableStateOf(if (reusing) wrapped else null)
     }
     var pageFinished by remember(html) { mutableStateOf(reusing) }
     var hasLoadedOnce by remember(html) { mutableStateOf(reusing) }
 
-    var webView by remember { mutableStateOf<android.webkit.WebView?>(null) }
+    var webView by remember { mutableStateOf<WebView?>(null) }
     val currentHtml by rememberUpdatedState(wrapped)
     DisposableEffect(Unit) {
         onDispose {
-            MailDbg.log(screenId, "dispose, view=${MailDbg.id(webView)}")
             webView?.let { LastRenderedBody.keep(context, currentHtml, it) }
         }
     }
@@ -744,7 +564,6 @@ internal fun AndroidHtmlBodyView(
         if (pageFinished) {
             delay(180)
             hasLoadedOnce = true
-            MailDbg.log(screenId, "revealed")
         }
     }
 
@@ -757,32 +576,28 @@ internal fun AndroidHtmlBodyView(
                 .padding(horizontal = Spacing.quarter, vertical = Spacing.half)
                 .alpha(revealAlpha),
             factory = { viewContext ->
-                LastRenderedBody.take(viewContext)?.also {
-                    webView = it
-                    MailDbg.log(screenId, "factory took ${MailDbg.id(it)}")
-                } ?: android.webkit.WebView(viewContext).apply {
+                LastRenderedBody.take(viewContext)?.also { webView = it } ?: WebView(viewContext).apply {
                     webView = this
-                    MailDbg.log(screenId, "factory CREATED ${MailDbg.id(this)}")
 
-                    layoutParams = android.view.ViewGroup.LayoutParams(
-                        android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-                        android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                    layoutParams = ViewGroup.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT,
                     )
                     setBackgroundColor(android.graphics.Color.WHITE)
                     settings.javaScriptEnabled = false
 
                     settings.setSupportMultipleWindows(true)
-                    webChromeClient = object : android.webkit.WebChromeClient() {
+                    webChromeClient = object : WebChromeClient() {
                         override fun onCreateWindow(
-                            view: android.webkit.WebView?,
+                            view: WebView?,
                             isDialog: Boolean,
                             isUserGesture: Boolean,
-                            resultMsg: android.os.Message?,
+                            resultMsg: Message?,
                         ): Boolean {
                             val here = view ?: return false
-                            val transport = resultMsg?.obj as? android.webkit.WebView.WebViewTransport ?: return false
+                            val transport = resultMsg?.obj as? WebView.WebViewTransport ?: return false
 
-                            val popup = android.webkit.WebView(here.context)
+                            val popup = WebView(here.context)
                             var handed = false
                             fun handOver(target: String?) {
                                 if (handed || target.isNullOrBlank() || target == "about:blank") return
@@ -790,16 +605,16 @@ internal fun AndroidHtmlBodyView(
                                 onLinkClick(target)
                                 popup.post { popup.destroy() }
                             }
-                            popup.webViewClient = object : android.webkit.WebViewClient() {
+                            popup.webViewClient = object : WebViewClient() {
                                 override fun shouldOverrideUrlLoading(
-                                    v: android.webkit.WebView?,
-                                    request: android.webkit.WebResourceRequest?,
+                                    v: WebView?,
+                                    request: WebResourceRequest?,
                                 ): Boolean {
                                     handOver(request?.url?.toString())
                                     return true
                                 }
 
-                                override fun onPageStarted(v: android.webkit.WebView?, pageUrl: String?, favicon: android.graphics.Bitmap?) {
+                                override fun onPageStarted(v: WebView?, pageUrl: String?, favicon: Bitmap?) {
                                     handOver(pageUrl)
                                 }
                             }
@@ -813,26 +628,24 @@ internal fun AndroidHtmlBodyView(
                     settings.setSupportZoom(true)
                     settings.builtInZoomControls = true
                     settings.displayZoomControls = false
-                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                         @Suppress("DEPRECATION")
-                        settings.forceDark = android.webkit.WebSettings.FORCE_DARK_OFF
+                        settings.forceDark = WebSettings.FORCE_DARK_OFF
                     }
                     loadedHtml.value = wrapped
                     tag = wrapped
                     post {
-                        MailDbg.log(screenId, "factory load runs, stillWanted=${tag == wrapped}")
                         if (tag == wrapped) loadDataWithBaseURL(null, wrapped, "text/html", "utf-8", null)
                     }
                 }
             },
 
             update = { view ->
-                view.visibility = if (visible) android.view.View.VISIBLE else android.view.View.INVISIBLE
+                view.visibility = if (visible) View.VISIBLE else View.INVISIBLE
 
                 view.webViewClient = bodyWebViewClient(inlineImages, onLinkClick) {
                     pageFinished = true
                 }
-                MailDbg.log(screenId, "update on ${MailDbg.id(view)} needsLoad=${loadedHtml.value != wrapped} visible=$visible")
                 if (loadedHtml.value != wrapped) {
                     loadedHtml.value = wrapped
 
@@ -848,8 +661,8 @@ internal fun AndroidHtmlBodyView(
     }
 }
 
-internal fun androidOpenLinkFromMail(context: android.content.Context, url: String, openHere: (String) -> Unit) {
-    val uri = android.net.Uri.parse(url)
+internal fun androidOpenLinkFromMail(context: Context, url: String, openHere: (String) -> Unit) {
+    val uri = Uri.parse(url)
     val host = uri.host.orEmpty().lowercase()
     val ets = host == "etsmtl.ca" || host.endsWith(".etsmtl.ca")
     val web = uri.scheme.equals("http", ignoreCase = true) || uri.scheme.equals("https", ignoreCase = true)
@@ -859,7 +672,7 @@ internal fun androidOpenLinkFromMail(context: android.content.Context, url: Stri
     }
     val opened = runCatching {
         context.startActivity(
-            android.content.Intent(android.content.Intent.ACTION_VIEW, uri).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+            Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         )
     }.isSuccess
 
@@ -867,6 +680,7 @@ internal fun androidOpenLinkFromMail(context: android.content.Context, url: Stri
 }
 
 internal fun androidReadAttachment(context: Context, uri: Uri): OutgoingAttachment? = runCatching {
+    if (uri.scheme != ContentResolver.SCHEME_CONTENT) return null
     val resolver = context.contentResolver
     val bytes = resolver.openInputStream(uri)?.use { it.readBytes() } ?: return null
     val mimeType = resolver.getType(uri) ?: "application/octet-stream"
@@ -891,12 +705,12 @@ internal fun AndroidQuotedMessage(
     val nestedScroll = rememberNestedScrollInteropConnection()
 
     val document = remember(html, text) {
-        wrapEmailHtml(html ?: "<pre style=\"white-space:pre-wrap;font-family:inherit\">${escapeHtml(text)}</pre>")
+        wrapEmailHtml(html ?: "<pre style=\"white-space:pre-wrap;font-family:inherit\">${escapeHtml(text)}</pre>", pictures = true)
     }
     Row(modifier = modifier.height(height)) {
         Box(
             modifier = Modifier
-                .padding(start = 16.dp, top = Spacing.half, bottom = Spacing.half)
+                .padding(start = Spacing.oneHalf, top = Spacing.half, bottom = Spacing.half)
                 .width(3.dp)
                 .fillMaxHeight()
                 .background(MaterialTheme.colorScheme.outlineVariant),
@@ -915,7 +729,9 @@ internal fun AndroidQuotedMessage(
                     settings.loadWithOverviewMode = true
                     isVerticalScrollBarEnabled = false
                     isNestedScrollingEnabled = true
-                    webViewClient = object : android.webkit.WebViewClient() {
+                    webViewClient = object : WebViewClient() {
+                        override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?) = true
+
                         override fun onPageFinished(view: WebView?, url: String?) {
                             listOf(0L, 250L, 800L).forEach { delay ->
                                 view?.postDelayed({
@@ -927,16 +743,16 @@ internal fun AndroidQuotedMessage(
 
                         override fun shouldInterceptRequest(
                             view: WebView?,
-                            request: android.webkit.WebResourceRequest?,
-                        ): android.webkit.WebResourceResponse? {
+                            request: WebResourceRequest?,
+                        ): WebResourceResponse? {
                             val url = request?.url?.toString() ?: return null
                             if (!url.startsWith("cid:")) return null
                             val image = images[url.removePrefix("cid:")] ?: return null
-                            val bytes = android.util.Base64.decode(image.base64, android.util.Base64.NO_WRAP)
-                            return android.webkit.WebResourceResponse(
+                            val bytes = Base64.decode(image.base64, Base64.NO_WRAP)
+                            return WebResourceResponse(
                                 image.mimeType,
                                 "utf-8",
-                                java.io.ByteArrayInputStream(bytes),
+                                ByteArrayInputStream(bytes),
                             )
                         }
                     }

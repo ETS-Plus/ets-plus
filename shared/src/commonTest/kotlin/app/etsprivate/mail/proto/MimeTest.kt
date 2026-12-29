@@ -94,4 +94,26 @@ class MimeTest {
         assertEquals("attachment", s.children[1].disposition)
         assertEquals(listOf(5L, 6L, 7L, 9L), expandSet("5:7,9"))
     }
+
+    @Test
+    fun long_headers_are_folded_and_come_back_whole() {
+        val subject = "Évaluation de mi-session reportée à la semaine prochaine 📚 à cause de la tempête de neige".repeat(3)
+        val people = List(60) { "student.number$it@ens.etsmtl.ca" }
+        val raw = composeMessage(
+            "me@x.ca", null, people, emptyList(), listOf("hidden@x.ca"), subject, "a", null,
+            emptyList(), "<a@x>\r\nBcc: thief@x.ca", null, keepBcc = false, dateHeader = "x", messageId = "<id@x>",
+        )
+        val head = raw.decodeToString().substringBefore("\r\n\r\n")
+        assertTrue(head.lines().all { it.length < 90 })
+        val root = MimePart.parse(raw)
+        assertEquals(subject, decodeWords(root.headers["Subject"]!!))
+        assertEquals(people, parseAddresses(root.headers["To"]).map { it.address })
+        assertEquals(null, root.headers["Bcc"])
+    }
+
+    @Test
+    fun previews_read_french_html() {
+        val html = "<style>p{}</style><p>D&eacute;partement&nbsp;: l&rsquo;&Eacute;TS &#233;&amp;</p><p>Suite</p>"
+        assertEquals("Département : l’ÉTS é& Suite", previewText(html.encodeToByteArray(), null, "utf-8", html = true))
+    }
 }

@@ -1,128 +1,158 @@
-@file:OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+@file:OptIn(ExperimentalComposeUiApi::class)
 
 package app.etsprivate.ets
 
-import kotlinx.coroutines.IO
-import app.etsprivate.compat.toSortedMap
-import app.etsprivate.platform.PlatformContext as Context
-import app.etsprivate.ui.platform.platformContext
-
-import kotlinx.coroutines.launch
-import androidx.compose.animation.togetherWith
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.ui.layout.positionInParent
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.foundation.layout.heightIn
-import app.etsprivate.ui.theme.semantic
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.foundation.gestures.calculateZoom
-import androidx.compose.foundation.gestures.scrollable
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.backhandler.BackHandler
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Groups
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.CalendarViewMonth
-import androidx.compose.material.icons.outlined.ViewWeek
-import androidx.compose.material.icons.outlined.ViewDay
-import androidx.compose.material.icons.outlined.ArrowDropDown
-import androidx.compose.material.icons.outlined.ChevronLeft
-import androidx.compose.material.icons.outlined.ChevronRight
-import androidx.compose.material.icons.outlined.Event
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.Place
-import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.outlined.Today
-import androidx.compose.material.icons.automirrored.outlined.ArrowForward
-import app.etsprivate.ui.theme.AppShapes
-import app.etsprivate.ui.bleed
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.TargetedFlingBehavior
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.scrollable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material3.FilterChip
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.ArrowDropDown
+import androidx.compose.material.icons.outlined.CalendarViewMonth
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Event
+import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Place
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.ViewDay
+import androidx.compose.material.icons.outlined.ViewWeek
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerId
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
-import app.etsprivate.res.stringResource
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.etsprivate.res.R
+import app.etsprivate.cache.TextCache
 import app.etsprivate.cache.MemoryCache
 import app.etsprivate.cache.loadCached
 import app.etsprivate.cache.mapObjects
-import app.etsprivate.ui.AppBottomSheet
-import app.etsprivate.ui.CopyableValue
-import app.etsprivate.ui.theme.Spacing
-import app.etsprivate.ui.TopLoadingBar
-import app.etsprivate.ui.rememberDelayedLoading
-import app.etsprivate.json.JSONArray
-import app.etsprivate.compat.SimpleDateFormat
 import app.etsprivate.compat.Calendar
 import app.etsprivate.compat.Date
 import app.etsprivate.compat.Locale
+import app.etsprivate.compat.SimpleDateFormat
+import app.etsprivate.compat.time.ChronoUnit
+import app.etsprivate.compat.time.LocalDate
+import app.etsprivate.compat.time.YearMonth
+import app.etsprivate.compat.toSortedMap
+import app.etsprivate.json.JSONArray
+import app.etsprivate.platform.PlatformContext as Context
+import app.etsprivate.res.R
+import app.etsprivate.res.stringResource
+import app.etsprivate.ui.AppBottomSheet
+import app.etsprivate.ui.BackButton
+import app.etsprivate.ui.ClearButton
+import app.etsprivate.ui.Clock
+import app.etsprivate.ui.CopyableValue
+import app.etsprivate.ui.PlainField
+import app.etsprivate.ui.TopLoadingBar
+import app.etsprivate.ui.bleed
+import app.etsprivate.ui.groupColor
+import app.etsprivate.ui.inShape
+import app.etsprivate.ui.noFontPadding
+import app.etsprivate.ui.platform.platformContext
+import app.etsprivate.ui.rememberDelayedLoading
+import app.etsprivate.ui.theme.AppShapes
+import app.etsprivate.ui.theme.Spacing
+import app.etsprivate.ui.theme.semantic
+import kotlin.math.abs
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 private enum class CalendarViewMode { DAY, WEEK, MONTH }
 
@@ -152,6 +182,12 @@ fun EtsCalendar(
 
     sessionStart: String = "",
     sessionEnd: String = "",
+
+    refreshes: Int = 0,
+    refreshing: Boolean = false,
+    onRefresh: () -> Unit = {},
+
+    onMonthAsked: (Long?) -> Unit = {},
 ) {
     var viewMode by remember {
         mutableStateOf(
@@ -168,20 +204,11 @@ fun EtsCalendar(
         MemoryCache.put(CALENDAR_VIEW, viewMode.name)
         MemoryCache.put(CALENDAR_ANCHOR, anchor.timeInMillis)
     }
-    val (monthActivities, loadingMonth) = rememberMonthActivities(accessToken, sessionShortName, anchor)
+    val (monthActivities, loadingMonth) = rememberMonthActivities(accessToken, sessionShortName, anchor, refreshes, onMonthAsked)
     val context = platformContext()
 
     val thisSession = remember(courses, sessionShortName) { courses.filter { it.session == sessionShortName } }
-    val summaries = rememberCourseSummaries(thisSession, accessToken)
-    LaunchedEffect(summaries) {
-        summaries.forEach { (key, summary) ->
-            app.etsprivate.platform.debugLog(
-                "EtsExams",
-                "$key evaluations=${summary?.evaluations?.size ?: -1} dated=${summary?.evaluations?.count { it.targetDate != null } ?: -1} " +
-                    "titles=${summary?.evaluations?.take(3)?.map { it.title to it.targetDate }}",
-            )
-        }
-    }
+    val summaries = rememberCourseSummaries(thisSession, accessToken, refreshes)
 
     LaunchedEffect(Unit) { FinalExams.refresh(context) }
     val finalExamTitle = stringResource(R.string.ets_final_exam)
@@ -212,11 +239,10 @@ fun EtsCalendar(
     LaunchedEffect(held) {
         formReady = false
         val hold = held ?: return@LaunchedEffect
-        if (hold.start.isNotBlank()) kotlinx.coroutines.delay(HOLD_FLASH_MS)
+        if (hold.start.isNotBlank()) delay(HOLD_FLASH_MS)
         formReady = true
     }
     var editingExtra by remember { mutableStateOf<GradeDates.Extra?>(null) }
-    var confirmingExtra by remember { mutableStateOf(false) }
     val openExam: (CalendarExam) -> Unit = { exam ->
         val extraId = exam.extraId
         if (extraId != null) editingExtra = GradeDates.extra(context, extraId)
@@ -248,8 +274,8 @@ fun EtsCalendar(
 
     LaunchedEffect(sessionKey) {
         if (sessionByDate.isNotEmpty()) return@LaunchedEffect
-        val disk = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            app.etsprivate.cache.DiskCache.read(context, sessionKey)?.let { json ->
+        val disk = withContext(Dispatchers.IO) {
+            TextCache.read(sessionKey)?.let { json ->
                 runCatching { JSONArray(json).mapObjects { activityFromJson(it) } }.getOrNull()
             }
         }
@@ -289,7 +315,7 @@ fun EtsCalendar(
     val today = remember { Calendar.getInstance() }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        val locale = app.etsprivate.compat.Locale.getDefault()
+        val locale = Locale.getDefault()
         if (searching) {
             CalendarSearch(
                 accessToken = accessToken,
@@ -313,33 +339,29 @@ fun EtsCalendar(
             return@Column
         }
         Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = Spacing.quarter, end = Spacing.half, top = Spacing.half, bottom = Spacing.half),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (onBack != null) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.action_back))
-                }
-            }
+            if (onBack != null) BackButton(onBack)
             Box {
                 var choosing by remember { mutableStateOf(false) }
                 Row(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(AppShapes.medium)
                         .clickable { choosing = true }
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                        .padding(horizontal = Spacing.half, vertical = Spacing.quarter),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(monthTitle(anchor, locale), style = MaterialTheme.typography.headlineSmall)
                     Icon(Icons.Outlined.ArrowDropDown, contentDescription = null)
                 }
-                androidx.compose.material3.DropdownMenu(expanded = choosing, onDismissRequest = { choosing = false }) {
+                DropdownMenu(expanded = choosing, onDismissRequest = { choosing = false }) {
                     listOf(
                         Triple(CalendarViewMode.DAY, R.string.ets_view_day, Icons.Outlined.ViewDay),
                         Triple(CalendarViewMode.WEEK, R.string.ets_view_week, Icons.Outlined.ViewWeek),
                         Triple(CalendarViewMode.MONTH, R.string.ets_view_month, Icons.Outlined.CalendarViewMonth),
                     ).forEach { (mode, label, icon) ->
-                        androidx.compose.material3.DropdownMenuItem(
+                        DropdownMenuItem(
                             text = { Text(stringResource(label)) },
                             leadingIcon = { Icon(icon, contentDescription = null) },
                             trailingIcon = if (viewMode == mode) ({ Icon(Icons.Outlined.Check, contentDescription = null) }) else null,
@@ -362,8 +384,8 @@ fun EtsCalendar(
 
         if (overlays.isNotEmpty()) {
             Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Spacing.oneHalf).padding(bottom = Spacing.half),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.half),
             ) {
                 PersonChip(stringResource(R.string.compare_me), MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary, null, mine) { viewing = null }
                 overlays.forEach { overlay ->
@@ -399,10 +421,12 @@ fun EtsCalendar(
                 if (hourHeight < least) hourHeight = least
             }
         }
+        PullToRefreshBox(
+            isRefreshing = refreshing, onRefresh = onRefresh, modifier = Modifier.fillMaxWidth().weight(1f),
+        ) {
         BoxWithConstraints(
             modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
+                .fillMaxSize()
                 .pointerInput(viewMode) {
                     awaitEachGesture {
                         awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -424,56 +448,15 @@ fun EtsCalendar(
 
             androidx.compose.runtime.key(viewMode) {
             val mode = viewMode
-            val base = remember { anchor.clone() as Calendar }
-            val center = PAGE_CENTER
-            fun dateFor(page: Int): Calendar = shift(base, mode, page - center)
-            fun pageFor(day: Calendar): Int = center + periodsBetween(base, day, mode)
-            val pager = androidx.compose.foundation.pager.rememberPagerState(initialPage = pageFor(anchor)) { PAGE_COUNT }
+            val pages = rememberPeriodPages(anchor, mode) { anchor = it }
+            val pager = pages.state
 
-            val rooms = remember { androidx.compose.runtime.mutableStateMapOf<Int, Int>() }
+            val rooms = remember { mutableStateMapOf<Int, Int>() }
             val roomInView = rooms[pager.currentPage]
             LaunchedEffect(roomInView) { roomInView?.let { hoursRoomPx = it } }
-
-            var jumping by remember { mutableStateOf(false) }
-
-            var turnedTo by remember { mutableStateOf<Calendar?>(null) }
-            LaunchedEffect(pager) {
-                androidx.compose.runtime.snapshotFlow { pager.currentPage }.collect { page ->
-                    if (jumping) return@collect
-                    val day = dateFor(page)
-                    if (periodKey(day, mode) != periodKey(anchor, mode)) {
-                        turnedTo = day
-                        anchor = day
-                    }
-                }
-            }
-
-            LaunchedEffect(anchor) {
-                if (turnedTo === anchor) return@LaunchedEffect
-                val target = pageFor(anchor)
-                if (target != pager.currentPage || pager.currentPageOffsetFraction != 0f) {
-                    jumping = true
-                    try {
-                        if (kotlin.math.abs(target - pager.currentPage) <= 3) pager.animateScrollToPage(target) else pager.scrollToPage(target)
-                    } finally {
-                        jumping = false
-                    }
-                }
-            }
-            val fling = androidx.compose.foundation.pager.PagerDefaults.flingBehavior(
-                state = pager,
-
-                snapPositionalThreshold = 0.3f,
-
-                snapAnimationSpec = androidx.compose.animation.core.spring(
-                    dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy,
-                    stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow,
-                    visibilityThreshold = 0.5f,
-                ),
-            )
             val page: @Composable (Int) -> Unit = { index ->
             val shownMode = mode
-            val shownAnchor = dateFor(index)
+            val shownAnchor = pages.dayOf(index)
             when (shownMode) {
                 CalendarViewMode.DAY -> DayTimeline(
                     hourHeight = hourHeight.toInt(),
@@ -519,68 +502,32 @@ fun EtsCalendar(
             }
             }
             if (mode == CalendarViewMode.MONTH) {
-                androidx.compose.foundation.pager.VerticalPager(
-                    state = pager, flingBehavior = fling, beyondViewportPageCount = 1,
+                VerticalPager(
+                    state = pager, flingBehavior = pages.fling, beyondViewportPageCount = 1,
                     modifier = Modifier.fillMaxSize(),
                     key = { it },
                 ) { index -> page(index) }
             } else {
-                androidx.compose.foundation.pager.HorizontalPager(
-                    state = pager, flingBehavior = fling, beyondViewportPageCount = 1,
+                HorizontalPager(
+                    state = pager, flingBehavior = pages.fling, beyondViewportPageCount = 1,
                     modifier = Modifier.fillMaxSize(), key = { it },
                 ) { index -> page(index) }
             }
             }
 
-            androidx.compose.material3.FloatingActionButton(
+            FloatingActionButton(
                 onClick = { held = HeldHour(DATE_FMT.format((if (viewMode == CalendarViewMode.DAY) anchor else today).time), "", "") },
-                modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+                modifier = Modifier.align(Alignment.BottomEnd).padding(Spacing.oneHalf),
             ) {
                 Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.calendar_new_date))
             }
         }
+        }
 
     if ((held != null && formReady) || editingExtra != null) {
-        val existing = editingExtra
-        val created = held
-        CalendarDateSheet(
-            title = stringResource(if (existing == null) R.string.calendar_new_date else R.string.grades_date_title),
-            initialIso = existing?.date ?: created!!.iso,
-            initialName = existing?.title.orEmpty(),
-            withTime = true,
-            initialTime = existing?.time ?: created?.start?.ifBlank { null },
-            initialEnd = existing?.end ?: created?.end?.ifBlank { null },
-            allDayAtFirst = if (existing != null) existing.time == null else created?.start.isNullOrBlank(),
-            onDismiss = {
-                held = null
-                editingExtra = null
-                confirmingExtra = false
-            },
-            onSave = { iso, name, time, end ->
-                GradeDates.saveExtra(
-                    context,
-                    GradeDates.Extra(existing?.id ?: GradeDates.newId(), name, iso, time, end),
-                )
-                held = null
-                editingExtra = null
-            },
-            removeLabel = if (existing == null) null else stringResource(R.string.grades_remove_date),
-            onRemove = if (existing == null) null else ({ confirmingExtra = true }),
-        )
-        if (confirmingExtra && existing != null) {
-            RemoveDateSheet(
-                title = stringResource(R.string.grades_remove_date),
-                message = stringResource(R.string.grades_remove_date_message),
-
-                confirmLabel = stringResource(R.string.action_remove),
-                onDismiss = { confirmingExtra = false },
-                onConfirm = {
-                    GradeDates.removeExtra(context, existing.id)
-                    confirmingExtra = false
-                    editingExtra = null
-                    held = null
-                },
-            )
+        ExtraDateSheet(existing = editingExtra, hour = held) {
+            held = null
+            editingExtra = null
         }
     }
     }
@@ -591,6 +538,9 @@ fun rememberMonthActivities(
     accessToken: String,
     sessionShortName: String,
     anchor: Calendar,
+
+    refreshes: Int = 0,
+    onAsked: (Long?) -> Unit = {},
 ): Pair<Map<String, List<SignetsActivityOccurrence>>, Boolean> {
     val context = platformContext()
     val monthKey = "${anchor.get(Calendar.YEAR)}-${anchor.get(Calendar.MONTH)}"
@@ -602,19 +552,26 @@ fun rememberMonthActivities(
         )
     }
     var loading by remember { mutableStateOf(false) }
-    LaunchedEffect(monthKey, sessionShortName) {
+
+    LaunchedEffect(monthKey, sessionShortName, accessToken, refreshes) {
         loading = true
         val bounds = monthBounds(anchor)
+        val key = monthActivitiesKey(sessionShortName, bounds)
+        fun lastRead() = TextCache.writtenAt(key)
         try {
-            loadCached(
-                context = context,
-                key = monthActivitiesKey(sessionShortName, bounds),
+            val answered = loadCached(
+                key = key,
                 decode = { json -> JSONArray(json).mapObjects { activityFromJson(it) } },
                 encode = { list -> JSONArray(list.map { it.toJson() }).toString() },
                 fetch = { SignetsApi(accessToken).getActivitiesBetween(sessionShortName, bounds.first, bounds.second) },
                 render = { fresh -> activities = fresh.groupBy { it.start.take(10) }; loading = false },
+                keep = { it.isNotEmpty() },
             )
+            onAsked(if (answered) null else lastRead())
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
+            if (e !is SignetsAuthException) onAsked(lastRead())
         } finally {
             loading = false
         }
@@ -630,12 +587,12 @@ suspend fun warmMonthActivities(context: Context) {
     val bounds = monthBounds(Calendar.getInstance())
     runCatching {
         loadCached(
-            context = context,
             key = monthActivitiesKey(session.shortName, bounds),
             decode = { json -> JSONArray(json).mapObjects { activityFromJson(it) } },
             encode = { list -> JSONArray(list.map { it.toJson() }).toString() },
             fetch = { SignetsApi(token).getActivitiesBetween(session.shortName, bounds.first, bounds.second) },
             render = {},
+            keep = { it.isNotEmpty() },
         )
     }
 }
@@ -652,13 +609,13 @@ fun ClassWeekPicker(
     LaunchedEffect(Unit) { etsSession(context)?.let { account = it } }
     val current = account
 
-    val locale = app.etsprivate.compat.Locale.getDefault()
+    val locale = Locale.getDefault()
     val today = remember { Calendar.getInstance() }
     Column(modifier = Modifier.fillMaxWidth().height(372.dp)) {
         Text(
             monthTitle(anchor, locale),
             style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.padding(start = 8.dp, bottom = 8.dp),
+            modifier = Modifier.padding(start = Spacing.half, bottom = Spacing.half),
         )
         if (current == null) {
             TopLoadingBar()
@@ -666,53 +623,15 @@ fun ClassWeekPicker(
             val (monthActivities, loading) = rememberMonthActivities(current.first, current.second.shortName, anchor)
             if (rememberDelayedLoading(loading && monthActivities.isEmpty())) TopLoadingBar()
 
-            val base = remember { anchor.clone() as Calendar }
-            fun dateFor(page: Int): Calendar = shift(base, CalendarViewMode.WEEK, page - PAGE_CENTER)
-            fun pageFor(day: Calendar): Int = PAGE_CENTER + periodsBetween(base, day, CalendarViewMode.WEEK)
-            val pager = androidx.compose.foundation.pager.rememberPagerState(initialPage = pageFor(anchor)) { PAGE_COUNT }
-            var jumping by remember { mutableStateOf(false) }
-            var turnedTo by remember { mutableStateOf<Calendar?>(null) }
-            val currentAnchor = androidx.compose.runtime.rememberUpdatedState(anchor)
-            LaunchedEffect(pager) {
-                androidx.compose.runtime.snapshotFlow { pager.currentPage }.collect { page ->
-                    if (jumping) return@collect
-                    val day = dateFor(page)
-                    if (periodKey(day, CalendarViewMode.WEEK) != periodKey(currentAnchor.value, CalendarViewMode.WEEK)) {
-                        turnedTo = day
-                        onAnchorChange(day)
-                    }
-                }
-            }
-            LaunchedEffect(anchor) {
-                if (turnedTo === anchor) return@LaunchedEffect
-                val target = pageFor(anchor)
-                if (target != pager.currentPage || pager.currentPageOffsetFraction != 0f) {
-                    jumping = true
-                    try {
-                        if (kotlin.math.abs(target - pager.currentPage) <= 3) pager.animateScrollToPage(target) else pager.scrollToPage(target)
-                    } finally {
-                        jumping = false
-                    }
-                }
-            }
-            val fling = androidx.compose.foundation.pager.PagerDefaults.flingBehavior(
-                state = pager,
-                snapPositionalThreshold = 0.3f,
-
-                snapAnimationSpec = androidx.compose.animation.core.spring(
-                    dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy,
-                    stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow,
-                    visibilityThreshold = 0.5f,
-                ),
-            )
-            androidx.compose.foundation.pager.HorizontalPager(
-                state = pager,
-                flingBehavior = fling,
+            val pages = rememberPeriodPages(anchor, CalendarViewMode.WEEK, onAnchorChange)
+            HorizontalPager(
+                state = pages.state,
+                flingBehavior = pages.fling,
                 beyondViewportPageCount = 1,
                 key = { it },
                 modifier = Modifier.fillMaxWidth().weight(1f),
             ) { index ->
-                val weekStart = sundayOf(dateFor(index))
+                val weekStart = sundayOf(pages.dayOf(index))
 
                 val window = remember(weekStart, monthActivities) { classHours(weekStart, monthActivities, today) }
                 WeekTimeline(
@@ -777,7 +696,7 @@ private fun DayTimeline(
         exam.time == null && activities.any { it.acronym.equals(exam.acronym, ignoreCase = true) }
     }
     val onTheirOwn = exams.filter { it.time == null && it !in onAClass }
-    val dayName = SimpleDateFormat("EEE", app.etsprivate.compat.Locale.getDefault())
+    val dayName = SimpleDateFormat("EEE", Locale.getDefault())
     var viewport by remember { mutableIntStateOf(0) }
     var hoursTop by remember { mutableIntStateOf(0) }
     LaunchedEffect(viewport, hoursTop) { if (viewport > 0) onHoursRoom(viewport - hoursTop) }
@@ -786,7 +705,7 @@ private fun DayTimeline(
             .onSizeChanged { viewport = it.height }
             .verticalScroll(rememberScrollState()),
     ) {
-        Box(modifier = Modifier.padding(start = 12.dp, bottom = 16.dp)) { DayHead(date, isToday, dayName) }
+        Box(modifier = Modifier.padding(start = Spacing.default, bottom = Spacing.oneHalf)) { DayHead(date, isToday, dayName) }
         onTheirOwn.forEach { exam ->
             ExamBanner(exam, onClick = onOpenExam?.let { open -> { open(exam) } })
         }
@@ -795,7 +714,7 @@ private fun DayTimeline(
                 "${stringResource(R.string.ets_replaced_day)}: ${it.description}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                modifier = Modifier.padding(horizontal = Spacing.oneHalf, vertical = 6.dp),
             )
         }
         Row(
@@ -803,7 +722,7 @@ private fun DayTimeline(
                 .fillMaxWidth()
 
                 .onGloballyPositioned { hoursTop = it.positionInParent().y.toInt() }
-                .padding(horizontal = 8.dp)
+                .padding(horizontal = Spacing.half)
                 .holdOnGrid(DAY_START_HOUR, DAY_END_HOUR, hourHeight, onHold?.let { hold ->
                     { hour, _, _ -> hold(date, hour) }
                 }),
@@ -855,7 +774,7 @@ fun WeekTimeline(
 
     togetherOn: ((String) -> TogetherDay)? = null,
 ) {
-    val locale = app.etsprivate.compat.Locale.getDefault()
+    val locale = Locale.getDefault()
     val dayLabelFmt = remember(locale) { SimpleDateFormat("EEE", locale) }
     val days = remember(weekStart) {
         (0..6).map { offset ->
@@ -864,7 +783,7 @@ fun WeekTimeline(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.Bottom) {
+        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.half, vertical = Spacing.quarter), verticalAlignment = Alignment.Bottom) {
             WeekNumber(days.first(), Modifier.width(36.dp))
             days.forEach { day ->
                 Box(
@@ -884,7 +803,7 @@ fun WeekTimeline(
                 .weight(1f)
                 .onSizeChanged { onHoursRoom(it.height) }
                 .then(if (scrollable) Modifier.verticalScroll(scroll) else Modifier)
-                .padding(horizontal = 8.dp)
+                .padding(horizontal = Spacing.half)
                 .holdOnGrid(startHour, endHour, hourHeight, onHold?.let { hold ->
                     { hour, x, width ->
                         val lead = with(density) { 36.dp.toPx() }
@@ -935,7 +854,7 @@ fun WeekTimeline(
                     "${noteFmt.format(day.time)} · ${replaced.description}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    modifier = Modifier.padding(horizontal = Spacing.oneHalf, vertical = Spacing.quarter),
                 )
             }
         }
@@ -957,7 +876,7 @@ private fun ExamBanner(exam: CalendarExam, onClick: (() -> Unit)? = null) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 4.dp)
+            .padding(horizontal = Spacing.default, vertical = Spacing.quarter)
             .clip(RoundedCornerShape(6.dp))
             .background(MaterialTheme.colorScheme.errorContainer)
             .then(if (onClick == null) Modifier else Modifier.clickable(onClick = onClick))
@@ -992,10 +911,13 @@ private fun HourLabels(startHour: Int = DAY_START_HOUR, endHour: Int = DAY_END_H
         for (hour in startHour until endHour) {
             Box(modifier = Modifier.height(hourHeight.dp)) {
                 Text(
-                    app.etsprivate.ui.Clock.hourLabel(platformContext(), hour),
-                    style = MaterialTheme.typography.labelSmall,
+                    Clock.hourLabel(platformContext(), hour),
+
+                    style = MaterialTheme.typography.labelSmall.inShape(),
+                    maxLines = 1,
+                    softWrap = false,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 4.dp),
+                    modifier = Modifier.padding(top = Spacing.quarter),
                 )
             }
         }
@@ -1081,8 +1003,8 @@ private fun TimelineColumn(
                 drawRoundRect(
                     cellColor,
                     topLeft = Offset(gap, i * hourStep + gap),
-                    size = androidx.compose.ui.geometry.Size(size.width - 2 * gap, hourStep - 2 * gap),
-                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(8.dp.toPx()),
+                    size = Size(size.width - 2 * gap, hourStep - 2 * gap),
+                    cornerRadius = CornerRadius(8.dp.toPx()),
                 )
             }
             if (showNowLine) {
@@ -1131,20 +1053,20 @@ private fun TimelineColumn(
             val freeColor = MaterialTheme.semantic.success
             Box(
                 modifier = Modifier
-                    .offset { androidx.compose.ui.unit.IntOffset(0, top.toInt()) }
+                    .offset { IntOffset(0, top.toInt()) }
                     .fillMaxWidth()
                     .height(with(density) { (bottom - top).toDp() })
                     .padding(2.dp)
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(AppShapes.small)
                     .background(freeColor.copy(alpha = 0.18f))
-                    .border(1.5.dp, freeColor, RoundedCornerShape(8.dp))
+                    .border(1.5.dp, freeColor, AppShapes.small)
                     .padding(horizontal = 6.dp, vertical = 3.dp),
             ) {
                 if (labelFree && bottom - top > with(density) { 20.dp.toPx() }) {
                     val context = platformContext()
                     Text(
                         "${stringResource(R.string.compare_break_together)} · " +
-                            "${app.etsprivate.ui.Clock.minutes(context, from)}–${app.etsprivate.ui.Clock.minutes(context, to)}",
+                            "${Clock.minutes(context, from)}–${Clock.minutes(context, to)}",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
@@ -1181,8 +1103,8 @@ private fun TimelineColumn(
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontSize = 10.sp,
                                     lineHeight = 10.sp,
-                                    platformStyle = app.etsprivate.ui.noFontPadding(),
-                                ),
+                                    platformStyle = noFontPadding(),
+                                ).inShape(),
                             )
                         }
                     }
@@ -1299,22 +1221,22 @@ private fun MarkLabel(block: ColumnBlock.Mark, showLabels: Boolean, maxLines: In
 private fun FitLine(
     text: String,
     color: Color,
-    max: androidx.compose.ui.unit.TextUnit,
-    min: androidx.compose.ui.unit.TextUnit = 7.sp,
+    max: TextUnit,
+    min: TextUnit = 7.sp,
     bold: Boolean = false,
 ) {
-    androidx.compose.foundation.text.BasicText(
+    BasicText(
         text,
         style = MaterialTheme.typography.labelSmall.copy(
             color = color,
             fontSize = max,
             fontWeight = if (bold) FontWeight.Bold else null,
-            platformStyle = app.etsprivate.ui.noFontPadding(),
+            platformStyle = noFontPadding(),
         ),
         maxLines = 1,
         softWrap = false,
         overflow = TextOverflow.Ellipsis,
-        autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = min, maxFontSize = max, stepSize = 0.5.sp),
+        autoSize = TextAutoSize.StepBased(minFontSize = min, maxFontSize = max, stepSize = 0.5.sp),
         modifier = Modifier.fillMaxWidth(),
     )
 }
@@ -1466,8 +1388,8 @@ fun ActivityDetailSheet(
     exam: CalendarExam? = null,
     onOpenEvaluation: ((activity: SignetsActivityOccurrence, title: String) -> Unit)? = null,
 ) {
-    val locale = app.etsprivate.compat.Locale.getDefault()
-    val timeFmt = SimpleDateFormat(app.etsprivate.ui.Clock.pattern(platformContext()), locale)
+    val locale = Locale.getDefault()
+    val timeFmt = SimpleDateFormat(Clock.pattern(platformContext()), locale)
     val dayFmt = remember(locale) { SimpleDateFormat("EEEE d MMMM", locale) }
     val start = parseDateTime(activity.start)
     val end = parseDateTime(activity.end)
@@ -1487,7 +1409,7 @@ fun ActivityDetailSheet(
         title = "",
         onDismissRequest = onDismiss,
     ) {
-        Row(modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(modifier = Modifier.fillMaxWidth().padding(bottom = Spacing.oneHalf), verticalAlignment = Alignment.CenterVertically) {
             val colour = CourseColors.forCourse(activity.acronym)
             Box(
                 modifier = Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(courseTint(colour)),
@@ -1495,7 +1417,7 @@ fun ActivityDetailSheet(
             ) {
                 Icon(CourseIcons.forCourse(activity.acronym, activity.courseName), contentDescription = null, tint = colour)
             }
-            Column(modifier = Modifier.weight(1f).padding(start = 16.dp)) {
+            Column(modifier = Modifier.weight(1f).padding(start = Spacing.oneHalf)) {
                 Text(activity.courseName.trim(), style = MaterialTheme.typography.titleLarge)
                 Text(
                     listOf(activity.courseGroup, activity.activityName).filter { it.isNotBlank() }.joinToString(" · "),
@@ -1588,7 +1510,7 @@ private fun DetailRow(
             icon,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 12.dp).size(24.dp),
+            modifier = Modifier.padding(start = Spacing.default).size(24.dp),
         )
         Column(modifier = Modifier.weight(1f).padding(start = 28.dp), content = content)
         if (onClick != null) {
@@ -1657,12 +1579,12 @@ private fun PersonChip(
     onColor: Color,
     initial: String?,
     selected: Boolean,
-    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    icon: ImageVector? = null,
     onClick: () -> Unit,
 ) {
     Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(50))
+            .clip(CircleShape)
             .background(if (selected) color else MaterialTheme.colorScheme.surfaceContainerHigh)
             .clickable(onClick = onClick)
             .heightIn(min = 36.dp)
@@ -1674,7 +1596,7 @@ private fun PersonChip(
                 modifier = Modifier.size(24.dp).clip(CircleShape).background(if (selected) onColor.copy(alpha = 0.2f) else color),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(initial, color = onColor, style = MaterialTheme.typography.labelSmall)
+                Text(initial, color = onColor, style = MaterialTheme.typography.labelSmall.inShape(), maxLines = 1)
             }
         } else if (icon != null) {
             Icon(icon, contentDescription = null, tint = if (selected) onColor else MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
@@ -1689,17 +1611,73 @@ private fun PersonChip(
     }
 }
 
+private class PeriodPages(
+    val state: PagerState,
+    val fling: TargetedFlingBehavior,
+    val dayOf: (Int) -> Calendar,
+)
+
+@Composable
+private fun rememberPeriodPages(anchor: Calendar, mode: CalendarViewMode, onAnchorChange: (Calendar) -> Unit): PeriodPages {
+    val base = remember { anchor.clone() as Calendar }
+    fun dayOf(page: Int): Calendar = shift(base, mode, page - PAGE_CENTER)
+    fun pageOf(day: Calendar): Int = PAGE_CENTER + periodsBetween(base, day, mode)
+    val pager = androidx.compose.foundation.pager.rememberPagerState(initialPage = pageOf(anchor)) { PAGE_COUNT }
+
+    var jumping by remember { mutableStateOf(false) }
+
+    var turnedTo by remember { mutableStateOf<Calendar?>(null) }
+    val inView by rememberUpdatedState(anchor)
+    val onChange by rememberUpdatedState(onAnchorChange)
+
+    LaunchedEffect(pager) {
+        snapshotFlow { pager.currentPage }.collect { page ->
+            if (jumping) return@collect
+            val day = dayOf(page)
+            if (periodKey(day, mode) != periodKey(inView, mode)) {
+                turnedTo = day
+                onChange(day)
+            }
+        }
+    }
+
+    LaunchedEffect(anchor) {
+        if (turnedTo === anchor) return@LaunchedEffect
+        val target = pageOf(anchor)
+        if (target != pager.currentPage || pager.currentPageOffsetFraction != 0f) {
+            jumping = true
+            try {
+                if (abs(target - pager.currentPage) <= 3) pager.animateScrollToPage(target) else pager.scrollToPage(target)
+            } finally {
+                jumping = false
+            }
+        }
+    }
+    val fling = PagerDefaults.flingBehavior(
+        state = pager,
+
+        snapPositionalThreshold = 0.3f,
+
+        snapAnimationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+            visibilityThreshold = 0.5f,
+        ),
+    )
+    return PeriodPages(pager, fling, ::dayOf)
+}
+
 private const val PAGE_COUNT = 100_000
 private const val PAGE_CENTER = PAGE_COUNT / 2
 
 private fun periodsBetween(from: Calendar, to: Calendar, mode: CalendarViewMode): Int {
-    fun local(c: Calendar) = app.etsprivate.compat.time.LocalDate.of(c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH))
+    fun local(c: Calendar) = LocalDate.of(c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH))
     val a = local(from)
     val b = local(to)
     return when (mode) {
-        CalendarViewMode.DAY -> app.etsprivate.compat.time.ChronoUnit.DAYS.between(a, b).toInt()
-        CalendarViewMode.WEEK -> (app.etsprivate.compat.time.ChronoUnit.DAYS.between(local(sundayOf(from)), local(sundayOf(to))) / 7).toInt()
-        CalendarViewMode.MONTH -> app.etsprivate.compat.time.ChronoUnit.MONTHS.between(app.etsprivate.compat.time.YearMonth.from(a), app.etsprivate.compat.time.YearMonth.from(b)).toInt()
+        CalendarViewMode.DAY -> ChronoUnit.DAYS.between(a, b).toInt()
+        CalendarViewMode.WEEK -> (ChronoUnit.DAYS.between(local(sundayOf(from)), local(sundayOf(to))) / 7).toInt()
+        CalendarViewMode.MONTH -> ChronoUnit.MONTHS.between(YearMonth.from(a), YearMonth.from(b)).toInt()
     }
 }
 
@@ -1707,10 +1685,6 @@ private fun periodKey(day: Calendar, mode: CalendarViewMode): String = when (mod
     CalendarViewMode.DAY -> DATE_FMT.format(day.time)
     CalendarViewMode.WEEK -> DATE_FMT.format(sundayOf(day).time)
     CalendarViewMode.MONTH -> DATE_FMT.format(day.time).take(7)
-}
-
-private object NoFling : androidx.compose.foundation.gestures.FlingBehavior {
-    override suspend fun androidx.compose.foundation.gestures.ScrollScope.performFling(initialVelocity: Float): Float = 0f
 }
 
 data class HeldHour(val iso: String, val start: String, val end: String)
@@ -1747,7 +1721,7 @@ private fun Modifier.holdOnGrid(
     onHold: ((hour: Int, xPx: Float, widthPx: Float) -> Unit)?,
 ): Modifier {
     val current = rememberUpdatedState(onHold)
-    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val haptic = LocalHapticFeedback.current
     if (onHold == null) return this
     return pointerInput(startHour, endHour, hourHeight) {
         val hourPx = hourHeight.dp.toPx().coerceAtLeast(1f)
@@ -1756,14 +1730,14 @@ private fun Modifier.holdOnGrid(
             val down = awaitStillHold() ?: return@awaitEachGesture
             val hour = (startHour + (down.position.y / hourPx).toInt()).coerceIn(startHour, lastHour)
 
-            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
             current.value?.invoke(hour, down.position.x, size.width.toFloat())
             consumeUntilRelease(down.id)
         }
     }
 }
 
-private suspend fun AwaitPointerEventScope.awaitStillHold(): androidx.compose.ui.input.pointer.PointerInputChange? {
+private suspend fun AwaitPointerEventScope.awaitStillHold(): PointerInputChange? {
     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
     val left = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
         var gone = false
@@ -1796,12 +1770,12 @@ private suspend fun AwaitPointerEventScope.consumeUntilRelease(id: PointerId) {
 @Composable
 private fun Modifier.holdStill(onHold: (() -> Unit)?): Modifier {
     val current = rememberUpdatedState(onHold)
-    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val haptic = LocalHapticFeedback.current
     if (onHold == null) return this
     return pointerInput(Unit) {
         awaitEachGesture {
             val down = awaitStillHold() ?: return@awaitEachGesture
-            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
             current.value?.invoke()
             consumeUntilRelease(down.id)
         }
@@ -1821,15 +1795,19 @@ private fun MonthGrid(
     flashIso: String? = null,
     flashAlpha: Float = 0f,
 ) {
-    val locale = app.etsprivate.compat.Locale.getDefault()
+    val locale = Locale.getDefault()
     val flashColor = MaterialTheme.colorScheme.primary
     val weekdayLabelFmt = remember(locale) { SimpleDateFormat("EEEEE", locale) }
+
+    val cellText = MaterialTheme.typography.labelSmall.copy(
+        fontSize = 10.sp, lineHeight = 13.sp, letterSpacing = 0.sp, textAlign = TextAlign.Center,
+    ).inShape()
     val firstOfMonth = (anchor.clone() as Calendar).apply { set(Calendar.DAY_OF_MONTH, 1) }
     val gridStart = sundayOf(firstOfMonth)
     val month = anchor.get(Calendar.MONTH)
 
-    Column(modifier = Modifier.fillMaxSize().padding(8.dp)) {
-        Row(modifier = Modifier.fillMaxWidth().padding(start = 32.dp)) {
+    Column(modifier = Modifier.fillMaxSize().padding(Spacing.half)) {
+        Row(modifier = Modifier.fillMaxWidth().padding(start = Spacing.triple)) {
             val labelDay = sundayOf(Calendar.getInstance())
             repeat(7) { i ->
                 val d = (labelDay.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, i) }
@@ -1852,7 +1830,7 @@ private fun MonthGrid(
                         val key = DATE_FMT.format(day.time)
 
                         val acronyms = remember(key, monthActivities, inMonth) {
-                            if (!inMonth) emptyList() else monthActivities[key].orEmpty().map { it.acronym }.distinct().take(4)
+                            if (!inMonth) emptyList() else monthActivities[key].orEmpty().map { it.acronym }.distinct()
                         }
                         val isToday = sameDay(day, today)
                         Box(
@@ -1861,7 +1839,7 @@ private fun MonthGrid(
                                 .fillMaxHeight()
                                 .padding(2.dp)
                                 .holdStill(onHold?.let { hold -> { hold(day) } })
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(AppShapes.small)
                                 .then(
                                     if (flashIso != key || flashAlpha <= 0f) {
                                         Modifier
@@ -1878,17 +1856,17 @@ private fun MonthGrid(
                             Column(modifier = Modifier.fillMaxSize().padding(3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(
                                     day.get(Calendar.DAY_OF_MONTH).toString(),
-                                    style = MaterialTheme.typography.bodySmall,
+                                    style = MaterialTheme.typography.bodySmall.inShape(),
                                     color = when {
                                         isToday -> MaterialTheme.colorScheme.onPrimary
                                         inMonth -> MaterialTheme.colorScheme.onSurface
                                         else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                                     },
-                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                    textAlign = TextAlign.Center,
                                     modifier = Modifier
                                         .padding(top = 2.dp)
                                         .size(22.dp)
-                                        .clip(androidx.compose.foundation.shape.CircleShape)
+                                        .clip(CircleShape)
                                         .background(if (isToday) MaterialTheme.colorScheme.primary else Color.Transparent)
                                         .wrapContentHeight(),
                                 )
@@ -1899,9 +1877,8 @@ private fun MonthGrid(
                                 listed.forEach { exam ->
                                     Text(
                                         exam.title.ifBlank { exam.acronym },
-                                        style = MaterialTheme.typography.labelSmall,
+                                        style = cellText,
                                         color = MaterialTheme.colorScheme.onErrorContainer,
-                                        fontSize = 8.sp,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                         softWrap = false,
@@ -1910,27 +1887,27 @@ private fun MonthGrid(
                                             .padding(top = 1.dp)
                                             .clip(RoundedCornerShape(2.dp))
                                             .background(MaterialTheme.colorScheme.errorContainer)
-                                            .padding(horizontal = 3.dp),
+                                            .padding(horizontal = 1.dp),
                                     )
                                 }
                                 if (loose.size > listed.size) {
                                     Text(
                                         "+${loose.size - listed.size}",
-                                        style = MaterialTheme.typography.labelSmall,
+                                        style = cellText,
                                         color = MaterialTheme.colorScheme.onErrorContainer,
-                                        fontSize = 8.sp,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                         softWrap = false,
                                     )
                                 }
-                                acronyms.forEach { acronym ->
+
+                                val codes = acronyms.take(if (listed.isEmpty()) 3 else 2)
+                                codes.forEach { acronym ->
                                     val hasExam = dayExams.any { it.acronym.equals(acronym, ignoreCase = true) }
                                     Text(
                                         acronym,
-                                        style = MaterialTheme.typography.labelSmall,
+                                        style = cellText,
                                         color = Color.White,
-                                        fontSize = 8.sp,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                         softWrap = false,
@@ -1947,8 +1924,11 @@ private fun MonthGrid(
                                                     Modifier
                                                 },
                                             )
-                                            .padding(horizontal = 3.dp),
+                                            .padding(horizontal = 1.dp),
                                     )
+                                }
+                                if (acronyms.size > codes.size) {
+                                    Text("+${acronyms.size - codes.size}", style = cellText, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                                 }
                             }
                         }
@@ -1962,7 +1942,7 @@ private fun MonthGrid(
 
 private fun monthTitle(cal: Calendar, locale: Locale): String {
     val sameYear = cal.get(Calendar.YEAR) == Calendar.getInstance().get(Calendar.YEAR)
-    return capitalizeFirst(SimpleDateFormat(if (sameYear) "LLLL" else "LLLL yyyy", locale).format(cal.time), locale)
+    return SimpleDateFormat(if (sameYear) "LLLL" else "LLLL yyyy", locale).format(cal.time).replaceFirstChar { it.titlecase() }
 }
 
 @Composable
@@ -1973,7 +1953,7 @@ fun TodayGlyph(day: Int) {
             .border(2.dp, LocalContentColor.current, RoundedCornerShape(5.dp)),
         contentAlignment = Alignment.Center,
     ) {
-        Text(day.toString(), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+        Text(day.toString(), style = MaterialTheme.typography.labelSmall.inShape(), fontWeight = FontWeight.Bold)
     }
 }
 
@@ -1989,13 +1969,13 @@ private fun DayHead(day: Calendar, isToday: Boolean, nameFormat: SimpleDateForma
             modifier = Modifier
                 .padding(top = 2.dp)
                 .size(32.dp)
-                .clip(androidx.compose.foundation.shape.CircleShape)
+                .clip(CircleShape)
                 .background(if (isToday) MaterialTheme.colorScheme.primary else Color.Transparent),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 day.get(Calendar.DAY_OF_MONTH).toString(),
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleMedium.inShape(),
                 color = if (isToday) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
             )
         }
@@ -2008,12 +1988,12 @@ private fun WeekNumber(firstDay: Calendar, modifier: Modifier = Modifier, tall: 
     Box(modifier = modifier, contentAlignment = if (tall) Alignment.TopCenter else Alignment.Center) {
         Text(
             number.toString(),
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelMedium.inShape(),
             color = MaterialTheme.colorScheme.onSecondaryContainer,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            textAlign = TextAlign.Center,
             modifier = Modifier
                 .then(if (tall) Modifier.fillMaxSize() else Modifier.width(30.dp))
-                .clip(RoundedCornerShape(8.dp))
+                .clip(AppShapes.small)
                 .background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f))
                 .padding(vertical = 6.dp),
         )
@@ -2027,19 +2007,6 @@ private fun shift(cal: Calendar, mode: CalendarViewMode, amount: Int): Calendar 
         CalendarViewMode.MONTH -> add(Calendar.MONTH, amount)
     }
 }
-
-private fun headerLabel(cal: Calendar, mode: CalendarViewMode, locale: Locale): String = when (mode) {
-    CalendarViewMode.DAY -> SimpleDateFormat("EEEE, d MMMM", locale).format(cal.time)
-    CalendarViewMode.WEEK -> {
-        val start = sundayOf(cal)
-        val end = (start.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, 6) }
-        val fmt = SimpleDateFormat("d MMMM", locale)
-        "${fmt.format(start.time)} – ${fmt.format(end.time)}"
-    }
-    CalendarViewMode.MONTH -> capitalizeFirst(SimpleDateFormat("MMMM yyyy", locale).format(cal.time), locale)
-}
-
-private fun capitalizeFirst(s: String, locale: Locale) = s.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
 
 private fun sundayOf(cal: Calendar): Calendar {
     val c = cal.clone() as Calendar
@@ -2087,20 +2054,20 @@ private fun CalendarSearch(
     var all by remember(sessionShortName) {
         mutableStateOf(MemoryCache.get<List<SignetsActivityOccurrence>>("ets/allActivities/$sessionShortName").orEmpty())
     }
-    LaunchedEffect(sessionShortName, sessionStart, sessionEnd) {
+    LaunchedEffect(sessionShortName, sessionStart, sessionEnd, accessToken) {
         if (sessionStart.length < 10 || sessionEnd.length < 10) return@LaunchedEffect
         runCatching {
             loadCached(
-                context = context,
                 key = "ets/allActivities/$sessionShortName",
                 decode = { json -> JSONArray(json).mapObjects { activityFromJson(it) } },
                 encode = { list -> JSONArray(list.map { it.toJson() }).toString() },
                 fetch = { SignetsApi(accessToken).getActivitiesBetween(sessionShortName, sessionStart.take(10), sessionEnd.take(10)) },
                 render = { all = it },
+                keep = { it.isNotEmpty() },
             )
         }
     }
-    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     val needle = query.trim().lowercase()
     val results: List<Pair<String, List<Any>>> = remember(needle, all, examsByDate) {
@@ -2114,40 +2081,24 @@ private fun CalendarSearch(
         }
         (classes + dates).groupBy({ it.first }, { it.second }).toSortedMap().map { it.key to it.value }
     }
-    val locale = app.etsprivate.compat.Locale.getDefault()
+    val locale = Locale.getDefault()
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 8.dp)
-                .height(48.dp).clip(androidx.compose.foundation.shape.CircleShape)
-                .background(app.etsprivate.ui.groupColor).padding(horizontal = 4.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = Spacing.oneHalf, end = Spacing.oneHalf, top = 20.dp, bottom = Spacing.half)
+                .height(48.dp).clip(CircleShape)
+                .background(groupColor).padding(horizontal = Spacing.quarter),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onClose) {
-                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.action_back))
-            }
-            Box(modifier = Modifier.weight(1f)) {
-                androidx.compose.foundation.text.BasicTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
-                    cursorBrush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary),
-                    modifier = Modifier.fillMaxWidth().focusRequester(focus),
-                )
-                if (query.isEmpty()) {
-                    Text(stringResource(R.string.calendar_search), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-            if (query.isNotEmpty()) {
-                IconButton(onClick = { query = "" }) { Icon(Icons.Outlined.Close, contentDescription = null) }
-            }
+            BackButton(onClose)
+            PlainField(query, { query = it }, stringResource(R.string.calendar_search), Modifier.weight(1f).focusRequester(focus))
+            if (query.isNotEmpty()) ClearButton { query = "" }
         }
-        androidx.compose.foundation.lazy.LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)) {
+        LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = Spacing.double)) {
             results.forEach { (iso, items) ->
                 item(key = iso) {
                     val day = runCatching { DATE_FMT.parse(iso) }.getOrNull() ?: return@item
                     val cal = Calendar.getInstance().apply { time = day }
-                    Row(modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 16.dp, top = 12.dp), verticalAlignment = Alignment.Top) {
+                    Row(modifier = Modifier.fillMaxWidth().padding(start = Spacing.default, end = Spacing.oneHalf, top = Spacing.default), verticalAlignment = Alignment.Top) {
                         Box(modifier = Modifier.width(56.dp)) {
                             DayHead(cal, sameDay(cal, Calendar.getInstance()), SimpleDateFormat("EEE", locale))
                         }
@@ -2162,7 +2113,7 @@ private fun CalendarSearch(
                                     is SignetsActivityOccurrence -> SearchCard(
                                         title = "${item.acronym} · ${item.activityName}",
                                         detail = listOfNotNull(
-                                            "${app.etsprivate.ui.Clock.hhmm(context, item.start.takeLast(8).take(5))} – ${app.etsprivate.ui.Clock.hhmm(context, item.end.takeLast(8).take(5))}",
+                                            "${Clock.hhmm(context, item.start.takeLast(8).take(5))} – ${Clock.hhmm(context, item.end.takeLast(8).take(5))}",
                                             item.location.takeIf { it.isNotBlank() },
                                         ).joinToString(" · "),
                                         color = CourseColors.forCourse(item.acronym),
@@ -2170,7 +2121,7 @@ private fun CalendarSearch(
                                     )
                                     is CalendarExam -> SearchCard(
                                         title = item.title.ifBlank { item.acronym },
-                                        detail = listOfNotNull(item.acronym.takeIf { it.isNotBlank() }, item.time?.let { app.etsprivate.ui.Clock.hhmm(context, it) }).joinToString(" · "),
+                                        detail = listOfNotNull(item.acronym.takeIf { it.isNotBlank() }, item.time?.let { Clock.hhmm(context, it) }).joinToString(" · "),
                                         color = MaterialTheme.colorScheme.error,
                                         onClick = { onOpenExam(item) },
                                     )
@@ -2187,8 +2138,8 @@ private fun CalendarSearch(
 @Composable
 private fun SearchCard(title: String, detail: String, color: Color, onClick: () -> Unit) {
     Column(
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(color).clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+        modifier = Modifier.fillMaxWidth().clip(AppShapes.medium).background(color).clickable(onClick = onClick)
+            .padding(horizontal = Spacing.default, vertical = Spacing.half),
     ) {
         Text(title, style = MaterialTheme.typography.titleSmall, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (detail.isNotBlank()) Text(detail, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.9f), maxLines = 1)

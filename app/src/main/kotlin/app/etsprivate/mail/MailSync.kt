@@ -14,19 +14,23 @@ import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ListenableWorker
 import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import app.etsprivate.MainActivity
-import app.etsprivate.R
-import app.etsprivate.auth.MicrosoftOAuth
-import app.etsprivate.auth.TokenStore
-import app.etsprivate.cache.DiskCache
+import app.etsprivate.NotificationTarget
+import app.etsprivate.ets.FinalExams
+import app.etsprivate.ets.GradesNotifications
+import app.etsprivate.ets.GradesSync
+import app.etsprivate.ets.ScheduleShares
+import app.etsprivate.platform.formatString
+import app.etsprivate.res.R
+import app.etsprivate.res.getString
 import app.etsprivate.settings.MailPollInterval
 import app.etsprivate.settings.Settings
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import app.etsprivate.widget.Widgets
 import java.util.concurrent.TimeUnit
 
 object MailSync {
@@ -46,7 +50,7 @@ object MailSync {
         schedulePeriodic<EtsSyncWorker>(context, ETS_WORK_NAME, Settings.getEtsPollInterval(context))
     }
 
-    private inline fun <reified W : androidx.work.ListenableWorker> schedulePeriodic(
+    private inline fun <reified W : ListenableWorker> schedulePeriodic(
         context: Context,
         name: String,
         interval: MailPollInterval,
@@ -78,6 +82,11 @@ object MailSync {
         }
     }
 
+    fun clearNotifications(context: Context) {
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        manager.activeNotifications.filter { it.notification.channelId == CHANNEL_ID }.forEach { manager.cancel(it.tag, it.id) }
+    }
+
     fun lastSync(context: Context): Long = MailCheck.lastSync(context)
 
     fun ensureChannel(context: Context) {
@@ -107,10 +116,10 @@ object MailSync {
 
         val target = Intent(context, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            .putExtra(app.etsprivate.NotificationTarget.EXTRA_TAB, app.etsprivate.NotificationTarget.TAB_MAIL)
+            .putExtra(NotificationTarget.EXTRA_TAB, NotificationTarget.TAB_MAIL)
         if (messages.size == 1) {
-            target.putExtra(app.etsprivate.NotificationTarget.EXTRA_FOLDER, INBOX)
-                .putExtra(app.etsprivate.NotificationTarget.EXTRA_UID, messages.first().uid)
+            target.putExtra(NotificationTarget.EXTRA_FOLDER, INBOX)
+                .putExtra(NotificationTarget.EXTRA_UID, messages.first().uid)
         }
         val openApp = PendingIntent.getActivity(
             context,
@@ -128,7 +137,7 @@ object MailSync {
             .setContentIntent(openApp)
         if (messages.size > 1) {
             builder.setContentTitle(
-                context.resources.getQuantityString(R.plurals.mail_notification_new, messages.size, messages.size),
+                formatString(R.plurals.mail_notification_new.text(messages.size), messages.size),
             )
             val inbox = NotificationCompat.InboxStyle()
             messages.take(5).forEach { inbox.addLine("${it.from}: ${it.subject}") }
@@ -145,28 +154,27 @@ object MailSync {
     private const val SYNC_FETCH_LIMIT = 25
     private const val NOTIFICATION_ID = 4201
     private const val INBOX = "INBOX"
-    private const val MAIL_ACCOUNT = "mail"
 }
 
 class MailSyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val done = MailSync.syncOnce(applicationContext)
 
-        runCatching { app.etsprivate.ets.ScheduleShares.receive(applicationContext) }
+        runCatching { ScheduleShares.receive(applicationContext) }
         return if (done) Result.success() else Result.retry()
     }
 }
 
 class EtsSyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
-        app.etsprivate.ets.GradesSync.notifier = app.etsprivate.ets.GradesNotifications
-        val done = app.etsprivate.ets.GradesSync.syncOnce(applicationContext)
+        GradesSync.notifier = GradesNotifications
+        val done = GradesSync.syncOnce(applicationContext)
 
-        runCatching { app.etsprivate.ets.FinalExams.refresh(applicationContext) }
+        runCatching { FinalExams.refresh(applicationContext) }
 
-        runCatching { app.etsprivate.ets.ScheduleShares.resendIfChanged(applicationContext) }
+        runCatching { ScheduleShares.resendIfChanged(applicationContext) }
 
-        app.etsprivate.widget.Widgets.refresh(applicationContext)
+        Widgets.refresh(applicationContext)
         return if (done) Result.success() else Result.retry()
     }
 }

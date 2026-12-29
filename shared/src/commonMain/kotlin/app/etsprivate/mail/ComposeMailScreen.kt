@@ -1,33 +1,16 @@
-@file:OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+@file:OptIn(ExperimentalComposeUiApi::class)
 
 package app.etsprivate.mail
 
-import app.etsprivate.platform.PlatformContext as Context
-import app.etsprivate.ui.platform.platformContext
-import kotlinx.coroutines.IO
-
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.ExpandLess
-import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material.icons.outlined.KeyboardArrowDown
-import androidx.compose.material.icons.outlined.KeyboardArrowUp
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.AttachFile
-import androidx.compose.material.icons.automirrored.outlined.Send
-import app.etsprivate.ui.theme.AppShapes
-import app.etsprivate.ui.bleed
-import androidx.compose.ui.draw.clip
-import app.etsprivate.res.pluralStringResource
-import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.async
-import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,28 +18,47 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import app.etsprivate.ui.ConfirmDialog
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.Send
+import androidx.compose.material.icons.outlined.AttachFile
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.KeyboardArrowUp
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.backhandler.BackHandler
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -64,33 +66,35 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import app.etsprivate.res.stringResource
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.etsprivate.platform.debugLog
 import app.etsprivate.res.R
+import app.etsprivate.res.pluralStringResource
+import app.etsprivate.res.stringResource
+import app.etsprivate.settings.StudentName
+import app.etsprivate.time.nowMillis
 import app.etsprivate.ui.AppFeedback
 import app.etsprivate.ui.AppTopBar
+import app.etsprivate.ui.ConfirmDialog
+import app.etsprivate.ui.LoadingSpinner
+import app.etsprivate.ui.MoreMenu
+import app.etsprivate.ui.bleed
+import app.etsprivate.ui.platform.platformContext
+import app.etsprivate.ui.theme.AppShapes
 import app.etsprivate.ui.theme.Spacing
+import kotlin.concurrent.Volatile
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 data class ComposeDraft(
     val to: String = "",
@@ -150,6 +154,14 @@ fun ComposeMailScreen(fromEmail: String, accessToken: String, draft: ComposeDraf
 
     var attachmentsOpen by remember { mutableStateOf(draft.attachmentsUid == null) }
 
+    var lostFiles by remember { mutableStateOf(emptyList<String>()) }
+
+    val keptAs = remember { newId() }
+
+    val busy = remember { Flag() }
+
+    val gone = remember { Flag() }
+
     val context = platformContext()
     val scope = rememberCoroutineScope()
     val sentMessage = stringResource(R.string.mail_compose_sent)
@@ -166,28 +178,26 @@ fun ComposeMailScreen(fromEmail: String, accessToken: String, draft: ComposeDraf
             return@LaunchedEffect
         }
 
-        val started = app.etsprivate.time.nowMillis()
+        val started = nowMillis()
         val fetched = withContext(Dispatchers.IO) {
             withTimeoutOrNull(90_000) {
                 runCatching {
                     OutlookImap.downloadAttachments(fromEmail, accessToken, folder, uid, draft.existingAttachments.map { it.path })
-                }.onFailure { app.etsprivate.platform.debugLog("MailCompose", "attachments failed: $it") }.getOrNull()
+                }.onFailure { debugLog("MailCompose", "attachments failed: $it") }.getOrNull()
             }.orEmpty()
         }
         val restored = draft.existingAttachments.map { attachment ->
             fetched[attachment.path]?.let { (filename, bytes) -> OutgoingAttachment(filename, attachment.mimeType, bytes) }
         }
         val kept = restored.filterNotNull()
-        app.etsprivate.platform.debugLog(
-            "MailCompose",
-            "asked for " + draft.existingAttachments.joinToString { "'${it.filename}' ${it.mimeType} ${it.sizeBytes} ${it.path}" } +
-                ", got " + kept.joinToString { "'${it.filename}' ${it.mimeType} ${it.bytes.size}" },
-        )
-        app.etsprivate.platform.debugLog("MailCompose", "attachments ${kept.size} of ${draft.existingAttachments.size} in ${app.etsprivate.time.nowMillis() - started} ms")
+        debugLog("MailCompose", "attachments ${kept.size} of ${draft.existingAttachments.size} in ${nowMillis() - started} ms")
         attachments = attachments + kept
         restoringAttachments = false
         pendingAttachments = emptyList()
-        if (kept.size < draft.existingAttachments.size) AppFeedback.show(attachmentsMissing)
+        if (kept.size < draft.existingAttachments.size) {
+            lostFiles = draft.existingAttachments.filter { it.path !in fetched }.map { it.filename }
+            AppFeedback.show(attachmentsMissing)
+        }
     }
 
     val pickFiles = MailPlatform.filePicker?.invoke { picked ->
@@ -199,9 +209,8 @@ fun ComposeMailScreen(fromEmail: String, accessToken: String, draft: ComposeDraf
     fun forgetOriginalDraft() {
         val folder = draft.editingFolder ?: return
         val uid = draft.editingUid ?: return
-        kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
-            val result = runCatching { OutlookImap.deleteMessage(fromEmail, accessToken, folder, uid) }
-            app.etsprivate.platform.debugLog("MailDbg", "forgetOriginalDraft folder=$folder uid=$uid -> $result")
+        CoroutineScope(Dispatchers.IO).launch {
+            runCatching { OutlookImap.deleteMessages(fromEmail, accessToken, folder, listOf(uid)) }
         }
     }
 
@@ -214,23 +223,31 @@ fun ComposeMailScreen(fromEmail: String, accessToken: String, draft: ComposeDraf
             return
         }
         sending = true
+        busy.on = true
         scope.launch {
             try {
                 withContext(Dispatchers.IO) {
-                    OutlookSmtp.send(
-                        fromEmail = fromEmail,
-                        fromName = app.etsprivate.settings.StudentName.outgoing(context),
-                        accessToken = accessToken,
-                        to = toAddresses,
-                        cc = ccAddresses,
-                        bcc = bccAddresses,
-                        subject = subject,
-                        body = fullText(body, draft),
-                        htmlBody = fullHtml(body, draft),
-                        attachments = attachments,
-                        inReplyTo = draft.inReplyTo,
-                        references = draft.references,
-                    )
+                    try {
+                        OutlookSmtp.send(
+                            fromEmail = fromEmail,
+                            fromName = StudentName.outgoing(context),
+                            accessToken = accessToken,
+                            to = toAddresses,
+                            cc = ccAddresses,
+                            bcc = bccAddresses,
+                            subject = subject,
+                            body = fullText(body, draft),
+                            htmlBody = fullHtml(body, draft),
+                            attachments = attachments,
+                            inReplyTo = draft.inReplyTo,
+                            references = draft.references,
+                        )
+
+                        UnsentDrafts.finish(context, keptAs)
+                    } finally {
+                        busy.on = false
+                        if (gone.on) UnsentDrafts.close(keptAs)
+                    }
                 }
                 discarded = true
                 forgetOriginalDraft()
@@ -251,52 +268,106 @@ fun ComposeMailScreen(fromEmail: String, accessToken: String, draft: ComposeDraf
     val deletedMessage = stringResource(R.string.mail_draft_deleted)
     val notDeletedMessage = stringResource(R.string.mail_draft_not_deleted)
 
-    fun keepAsDraft() {
-        if (discarded || sending) return
-        val hasContent = (to + cc + bcc).isNotEmpty() ||
+    val notKeptMessage = stringResource(R.string.mail_error_action_failed)
+    val keptHereMessage = stringResource(R.string.mail_draft_kept_here)
+
+    fun hasContent() = (to + cc + bcc).isNotEmpty() ||
             listOf(typingTo, typingCc, typingBcc, subject).any { it.isNotBlank() } || wrote() ||
             draft.quotedText.isNotBlank() || attachments.isNotEmpty()
-        if (!hasContent) {
-            forgetOriginalDraft()
-            return
-        }
 
+    fun unchanged(): Boolean {
         val openedWith = (draft.existingAttachments.map { it.filename } + draft.sharedAttachments.map { it.filename }).sorted()
-        val nowHolds = (attachments.map { it.filename } + pendingAttachments.map { it.filename }).sorted()
-        val unchanged = to + splitAddresses(typingTo) == splitAddresses(draft.to) &&
+        val nowHolds = (attachments.map { it.filename } + pendingAttachments.map { it.filename } + lostFiles).sorted()
+        return to + splitAddresses(typingTo) == splitAddresses(draft.to) &&
             cc + splitAddresses(typingCc) == splitAddresses(draft.cc) &&
             bcc + splitAddresses(typingBcc) == splitAddresses(draft.bcc) &&
             subject == draft.subject &&
             body == openingBody &&
             nowHolds == openedWith
-        if (unchanged) return
-        val text = fullText(body, draft)
-        val html = fullHtml(body, draft)
+    }
 
-        kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
-            runCatching {
-                OutlookImap.saveDraft(
-                    email = fromEmail,
-                    accessToken = accessToken,
-                    to = to + splitAddresses(typingTo),
-                    cc = cc + splitAddresses(typingCc),
-                    bcc = bcc + splitAddresses(typingBcc),
-                    subject = subject,
-                    body = text,
-                    htmlBody = html,
-                )
+    fun snapshot(complete: Boolean = !restoringAttachments && lostFiles.isEmpty()) = UnsentDraft(
+        id = keptAs,
+        email = fromEmail,
+        to = to + splitAddresses(typingTo),
+        cc = cc + splitAddresses(typingCc),
+        bcc = bcc + splitAddresses(typingBcc),
+        subject = subject,
+        body = fullText(body, draft),
+        html = fullHtml(body, draft),
+        files = attachments,
+        replacesFolder = draft.editingFolder.takeIf { complete },
+        replacesUid = draft.editingUid.takeIf { complete },
+    )
+
+    DisposableEffect(keptAs) {
+        UnsentDrafts.open(keptAs)
+
+        onDispose {
+            gone.on = true
+            if (!busy.on) UnsentDrafts.close(keptAs)
+        }
+    }
+    LaunchedEffect(keptAs) {
+        snapshotFlow {
+            listOf(to, cc, bcc, typingTo, typingCc, typingBcc, subject, body, attachments, restoringAttachments, lostFiles)
+        }.collectLatest {
+            delay(700)
+            val now = if (discarded || !hasContent() || unchanged()) null else snapshot()
+            withContext(Dispatchers.IO) {
+                runCatching { if (now == null) UnsentDrafts.empty(context, keptAs) else UnsentDrafts.write(context, now) }
+                    .onFailure { debugLog("MailCompose", "not kept: ${it::class.simpleName}") }
+            }
+        }
+    }
+
+    fun keepAsDraft() {
+        if (discarded || sending) return
+        if (!hasContent()) {
+            UnsentDrafts.finish(context, keptAs)
+            forgetOriginalDraft()
+            return
+        }
+        if (unchanged()) {
+            UnsentDrafts.finish(context, keptAs)
+            return
+        }
+        val now = snapshot()
+        val coming = pendingAttachments
+        val folder = draft.editingFolder ?: draft.attachmentsFolder
+        val uid = draft.editingUid ?: draft.attachmentsUid
+        busy.on = true
+
+        CoroutineScope(Dispatchers.IO).launch {
+            val fetched = if (coming.isEmpty() || folder == null || uid == null) emptyMap() else runCatching {
+                OutlookImap.downloadAttachments(fromEmail, accessToken, folder, uid, coming.map { it.path })
+            }.getOrDefault(emptyMap())
+            val arrived = coming.mapNotNull { file ->
+                fetched[file.path]?.let { (filename, bytes) -> OutgoingAttachment(filename, file.mimeType, bytes) }
+            }
+            val whole = lostFiles.isEmpty() && arrived.size == coming.size
+            if (arrived.size < coming.size) AppFeedback.show(attachmentsMissing)
+            val message = now.copy(
+                files = now.files + arrived,
+                replacesFolder = draft.editingFolder.takeIf { whole },
+                replacesUid = draft.editingUid.takeIf { whole },
+            )
+            val written = runCatching { UnsentDrafts.write(context, message) }.isSuccess
+            val delivered = runCatching { UnsentDrafts.deliver(context, message, accessToken) }
+            UnsentDrafts.close(keptAs)
+            delivered.onFailure {
+                AppFeedback.show(if (written) keptHereMessage else notKeptMessage)
             }.onSuccess { saved ->
                 if (saved == null) {
                     AppFeedback.show(savedMessage)
                 } else {
                     AppFeedback.show(savedMessage, actionLabel = deleteLabel) {
-                        kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
-                            val moved = runCatching { OutlookImap.deleteMessage(fromEmail, accessToken, saved.first, saved.second) }
+                        CoroutineScope(Dispatchers.IO).launch {
+                            val moved = runCatching { OutlookImap.deleteMessages(fromEmail, accessToken, saved.first, listOf(saved.second)) }
                             AppFeedback.show(if (moved.isSuccess) deletedMessage else notDeletedMessage)
                         }
                     }
                 }
-                forgetOriginalDraft()
             }
         }
     }
@@ -320,35 +391,25 @@ fun ComposeMailScreen(fromEmail: String, accessToken: String, draft: ComposeDraf
                     Icon(Icons.Outlined.AttachFile, contentDescription = stringResource(R.string.mail_add_attachment))
                 }
                 if (sending) {
-                    CircularProgressIndicator(modifier = Modifier.padding(horizontal = Spacing.oneHalf).size(24.dp), strokeWidth = 2.dp)
+                    LoadingSpinner(Modifier.padding(horizontal = Spacing.oneHalf), size = 24.dp)
                 } else {
                     IconButton(onClick = { send() }, enabled = !restoringAttachments) {
                         Icon(Icons.AutoMirrored.Outlined.Send, contentDescription = stringResource(R.string.action_send))
                     }
                 }
-                Box {
-                    var menu by remember { mutableStateOf(false) }
-                    IconButton(onClick = { menu = true }) {
-                        Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.action_more))
-                    }
-                    androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        androidx.compose.material3.DropdownMenuItem(
-                            text = { Text(stringResource(R.string.mail_discard_draft)) },
-                            onClick = {
-                                menu = false
-
-                                val written = (to + cc + bcc).isNotEmpty() ||
-                                    listOf(typingTo, typingCc, typingBcc, subject).any { it.isNotBlank() } || wrote() ||
-                                    attachments.isNotEmpty()
-                                if (written) {
-                                    confirmingDiscard = true
-                                } else {
-                                    discarded = true
-                                    forgetOriginalDraft()
-                                    onBack()
-                                }
-                            },
-                        )
+                MoreMenu {
+                    Item(stringResource(R.string.mail_discard_draft)) {
+                        val written = (to + cc + bcc).isNotEmpty() ||
+                            listOf(typingTo, typingCc, typingBcc, subject).any { it.isNotBlank() } || wrote() ||
+                            attachments.isNotEmpty()
+                        if (written) {
+                            confirmingDiscard = true
+                        } else {
+                            discarded = true
+                            UnsentDrafts.finish(context, keptAs)
+                            forgetOriginalDraft()
+                            onBack()
+                        }
                     }
                 }
             },
@@ -405,7 +466,7 @@ fun ComposeMailScreen(fromEmail: String, accessToken: String, draft: ComposeDraf
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
+                        .padding(horizontal = Spacing.oneHalf)
                         .bleed(Spacing.half)
                         .clip(AppShapes.small)
                         .clickable { attachmentsOpen = !attachmentsOpen }
@@ -451,7 +512,7 @@ fun ComposeMailScreen(fromEmail: String, accessToken: String, draft: ComposeDraf
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 160.dp)
-                    .padding(horizontal = 16.dp, vertical = Spacing.oneHalf),
+                    .padding(horizontal = Spacing.oneHalf, vertical = Spacing.oneHalf),
             )
 
             if (draft.quotedText.isNotBlank() || draft.quotedHtml != null) {
@@ -461,7 +522,7 @@ fun ComposeMailScreen(fromEmail: String, accessToken: String, draft: ComposeDraf
                         it,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = Spacing.default),
+                        modifier = Modifier.padding(horizontal = Spacing.oneHalf, vertical = Spacing.default),
                     )
                 }
                 QuotedMessage(
@@ -484,6 +545,7 @@ fun ComposeMailScreen(fromEmail: String, accessToken: String, draft: ComposeDraf
             onConfirm = {
                 confirmingDiscard = false
                 discarded = true
+                UnsentDrafts.finish(context, keptAs)
                 forgetOriginalDraft()
                 onBack()
             },
@@ -492,14 +554,22 @@ fun ComposeMailScreen(fromEmail: String, accessToken: String, draft: ComposeDraf
     }
 }
 
-private fun bodyText(body: Any): String = if (body is androidx.compose.ui.text.input.TextFieldValue) body.text else body.toString()
+private class Flag {
+    @Volatile
+    var on = false
+}
+
+@OptIn(ExperimentalUuidApi::class)
+private fun newId() = Uuid.random().toString()
+
+private fun bodyText(body: Any): String = if (body is TextFieldValue) body.text else body.toString()
 
 private fun splitAddresses(raw: String): List<String> = raw.split(",", ";").map { it.trim() }.filter { it.isNotBlank() }
 
 @Composable
 private fun HeaderRow(label: String, trailing: (@Composable () -> Unit)? = null, field: @Composable RowScope.() -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = Spacing.half),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = Spacing.oneHalf, vertical = Spacing.half),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (label.isNotEmpty()) {
@@ -574,7 +644,7 @@ private fun RecipientField(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
             ) { focus.requestFocus() }
-            .padding(horizontal = 16.dp, vertical = Spacing.half),
+            .padding(horizontal = Spacing.oneHalf, vertical = Spacing.half),
 
         verticalAlignment = Alignment.Top,
     ) {
@@ -599,7 +669,7 @@ private fun RecipientField(
                     contentAlignment = Alignment.CenterStart,
                 ) {
                 InputChip(
-                    shape = androidx.compose.foundation.shape.CircleShape,
+                    shape = CircleShape,
                     selected = false,
                     onClick = { onRecipientsChange(recipients - recipient) },
                     label = { Text(recipient.substringBefore('<').trim().ifBlank { recipient }, maxLines = 1) },
@@ -663,7 +733,7 @@ private fun RecipientField(
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable { settle(contact.display) }
-                .padding(horizontal = 16.dp, vertical = Spacing.default),
+                .padding(horizontal = Spacing.oneHalf, vertical = Spacing.default),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
@@ -725,11 +795,11 @@ private fun fullHtml(written: String, draft: ComposeDraft): String? {
 @Composable
 private fun AttachmentLine(name: String, size: Long, loading: Boolean, onRemove: (() -> Unit)?) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = Spacing.half, top = Spacing.quarter, bottom = Spacing.quarter),
+        modifier = Modifier.fillMaxWidth().padding(start = Spacing.oneHalf, end = Spacing.half, top = Spacing.quarter, bottom = Spacing.quarter),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (loading) {
-            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+            LoadingSpinner(size = 18.dp)
         } else {
             Icon(Icons.Outlined.AttachFile, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -737,7 +807,7 @@ private fun AttachmentLine(name: String, size: Long, loading: Boolean, onRemove:
             name,
             style = MaterialTheme.typography.bodyMedium,
             maxLines = 1,
-            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).padding(start = Spacing.half),
         )
         Text(

@@ -17,19 +17,18 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.lifecycleScope
-import app.etsprivate.R
-import app.etsprivate.settings.Settings as AppSettings
+import app.etsprivate.res.R
+import app.etsprivate.res.stringResource
 import app.etsprivate.settings.LocaleHelper
+import app.etsprivate.settings.Settings as AppSettings
+import app.etsprivate.transit.TransportWidget
 import app.etsprivate.ui.AppTopBar
 import app.etsprivate.ui.theme.EtsPrivateTheme
 import kotlinx.coroutines.CoroutineScope
@@ -79,27 +78,16 @@ class WidgetSettingsActivity : ComponentActivity() {
                             )
                             Switch(checked = clear, onCheckedChange = { clear = it; set(widgetId, it) })
                         }
-
-                        moduleSettings(widgetId)?.invoke()
+                        if (isTransport(widgetId)) TransportWidget.TripChoice()
                     }
                 }
             }
         }
     }
 
-    @Composable
-    private fun moduleSettings(widgetId: Int): (@Composable () -> Unit)? {
-        val provider = runCatching {
-            AppWidgetManager.getInstance(this).getAppWidgetInfo(widgetId)?.provider?.className
-        }.getOrNull()
-        if (provider != ModuleWidgetReceiver::class.java.name) return null
-        app.etsprivate.plugin.Plugins.load(this)
-        val widget = app.etsprivate.plugin.Plugins.modules()
-            .flatMap { runCatching { it.widgets() }.getOrDefault(emptyList()) }
-            .firstOrNull() ?: return null
-        val settings = widget.settings ?: return null
-        return settings
-    }
+    private fun isTransport(widgetId: Int): Boolean = runCatching {
+        AppWidgetManager.getInstance(this).getAppWidgetInfo(widgetId)?.provider?.className
+    }.getOrNull() == ModuleWidgetReceiver::class.java.name
 
     private fun set(widgetId: Int, clear: Boolean) {
         AppSettings.setWidgetClear(this, widgetId, clear)

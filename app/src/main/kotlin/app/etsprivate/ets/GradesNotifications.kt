@@ -12,7 +12,9 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import app.etsprivate.MainActivity
 import app.etsprivate.NotificationTarget
-import app.etsprivate.R
+import app.etsprivate.res.R
+import app.etsprivate.res.getString
+import app.etsprivate.platform.formatString
 
 object GradesNotifications : GradesNotifier {
     private const val CHANNEL_ID = "new-grades-high"
@@ -57,11 +59,7 @@ object GradesNotifications : GradesNotifier {
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_notify_more)
             .setContentTitle(
-                context.resources.getQuantityString(
-                    R.plurals.ets_notification_new_grades,
-                    courseAcronyms.size,
-                    courseAcronyms.size,
-                ),
+                formatString(R.plurals.ets_notification_new_grades.text(courseAcronyms.size), courseAcronyms.size),
             )
             .setContentText(courseAcronyms.joinToString(", "))
             .setAutoCancel(true)

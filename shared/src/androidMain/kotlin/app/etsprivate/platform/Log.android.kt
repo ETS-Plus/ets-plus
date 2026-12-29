@@ -1,5 +1,7 @@
 package app.etsprivate.platform
 
+import android.util.Log
+
 actual fun debugLog(tag: String, message: String) {
-    android.util.Log.d(tag, message)
+    Log.d(tag, message)
 }

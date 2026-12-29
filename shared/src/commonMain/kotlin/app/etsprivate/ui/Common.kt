@@ -1,89 +1,110 @@
 package app.etsprivate.ui
 
-import app.etsprivate.ui.platform.platformContext
-
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.systemBars
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.ui.layout.layout
-
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.requiredHeight
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import app.etsprivate.ui.theme.Spacing
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateCentroid
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.foundation.gestures.calculateCentroid
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredHeight
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.foundation.clickable
-import androidx.compose.ui.draw.clip
-import app.etsprivate.ui.theme.AppShapes
-import androidx.compose.material3.Surface
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Snackbar
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.SheetValue
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import app.etsprivate.res.stringResource
-import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.Image
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import app.etsprivate.demo.DemoState
 import app.etsprivate.res.R
+import app.etsprivate.res.stringResource
+import app.etsprivate.ui.platform.platformContext
+import app.etsprivate.ui.theme.AppShapes
+import app.etsprivate.ui.theme.Spacing
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -99,26 +120,31 @@ fun SignInPrompt(
     loading: Boolean = false,
 ) {
     val context = platformContext()
-    val demo = if (!app.etsprivate.demo.DemoState.available) Modifier else Modifier.pointerInput(Unit) {
-        detectTapGestures(onLongPress = { app.etsprivate.demo.DemoState.start?.invoke(context) })
+    val demo = if (!DemoState.available) Modifier else Modifier.pointerInput(Unit) {
+        detectTapGestures(onLongPress = { DemoState.start?.invoke(context) })
     }
     Column(
-        modifier = Modifier.fillMaxSize().then(demo).padding(24.dp).verticalScroll(rememberScrollState()),
+        modifier = Modifier.fillMaxSize().then(demo).padding(Spacing.double).verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text(message, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(bottom = 16.dp))
+        Text(message, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(bottom = Spacing.oneHalf))
         Button(onClick = onSignIn, enabled = !loading) { Text(buttonLabel) }
-        if (loading) CircularProgressIndicator(modifier = Modifier.padding(top = 16.dp))
+        if (loading) CircularProgressIndicator(modifier = Modifier.padding(top = Spacing.oneHalf))
         status?.let {
             Text(
                 it,
                 color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(top = 16.dp),
+                modifier = Modifier.padding(top = Spacing.oneHalf),
             )
         }
     }
+}
+
+@Composable
+fun LoadingSpinner(modifier: Modifier = Modifier, size: Dp = 20.dp) {
+    CircularProgressIndicator(modifier = modifier.size(size), strokeWidth = 2.dp)
 }
 
 @Composable
@@ -145,7 +171,7 @@ fun FullScreenLoading(modifier: Modifier = Modifier, onLightBackground: Boolean 
             stringResource(R.string.loading_generic),
             style = MaterialTheme.typography.bodyMedium,
             color = content,
-            modifier = Modifier.padding(top = 12.dp),
+            modifier = Modifier.padding(top = Spacing.default),
         )
     }
 }
@@ -153,6 +179,20 @@ fun FullScreenLoading(modifier: Modifier = Modifier, onLightBackground: Boolean 
 @Composable
 fun TopLoadingBar(modifier: Modifier = Modifier) {
     LinearProgressIndicator(modifier = modifier.fillMaxWidth())
+}
+
+@Composable
+fun rememberTimesResumed(): Int {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var resumed by remember { mutableIntStateOf(0) }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) resumed++
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    return resumed
 }
 
 @Composable
@@ -209,7 +249,7 @@ fun AppSnackbarHost(modifier: Modifier = Modifier) {
 }
 
 object SnackbarLayer {
-    val owners = androidx.compose.runtime.mutableStateListOf<Any>()
+    val owners = mutableStateListOf<Any>()
 
     val covered: Boolean get() = owners.isNotEmpty()
 }
@@ -218,27 +258,27 @@ object SnackbarLayer {
 fun SnackbarsOver(
     above: Boolean = true,
 
-    reachAbove: androidx.compose.ui.unit.Dp = 0.dp,
+    reachAbove: Dp = 0.dp,
 ) {
     val token = remember { Any() }
-    androidx.compose.runtime.DisposableEffect(token) {
+    DisposableEffect(token) {
         SnackbarLayer.owners.add(token)
         onDispose { SnackbarLayer.owners.remove(token) }
     }
 
     if (SnackbarLayer.owners.lastOrNull() !== token) return
-    val density = androidx.compose.ui.platform.LocalDensity.current
+    val density = LocalDensity.current
     val margin = with(density) { 8.dp.roundToPx() }
     val reach = with(density) { reachAbove.roundToPx() }
-    val navigation = androidx.compose.foundation.layout.WindowInsets.navigationBars.getBottom(density)
+    val navigation = WindowInsets.navigationBars.getBottom(density)
     val position = remember(above, margin, navigation, reach) {
-        object : androidx.compose.ui.window.PopupPositionProvider {
+        object : PopupPositionProvider {
             override fun calculatePosition(
-                anchorBounds: androidx.compose.ui.unit.IntRect,
-                windowSize: androidx.compose.ui.unit.IntSize,
-                layoutDirection: androidx.compose.ui.unit.LayoutDirection,
-                popupContentSize: androidx.compose.ui.unit.IntSize,
-            ): androidx.compose.ui.unit.IntOffset {
+                anchorBounds: IntRect,
+                windowSize: IntSize,
+                layoutDirection: LayoutDirection,
+                popupContentSize: IntSize,
+            ): IntOffset {
                 val x = (windowSize.width - popupContentSize.width) / 2
                 val atFoot = windowSize.height - navigation - popupContentSize.height - margin
                 val overTop = anchorBounds.top - reach - popupContentSize.height - margin
@@ -249,17 +289,17 @@ fun SnackbarsOver(
 
                     else -> minOf(anchorBounds.bottom - popupContentSize.height - margin, atFoot)
                 }
-                return androidx.compose.ui.unit.IntOffset(x, y)
+                return IntOffset(x, y)
             }
         }
     }
 
-    androidx.compose.runtime.key(AppFeedback.hostState.currentSnackbarData) {
-        androidx.compose.ui.window.Popup(
+    key(AppFeedback.hostState.currentSnackbarData) {
+        Popup(
             popupPositionProvider = position,
-            properties = androidx.compose.ui.window.PopupProperties(focusable = false, clippingEnabled = false),
+            properties = PopupProperties(focusable = false, clippingEnabled = false),
         ) {
-            AppSnackbarHost(Modifier.fillMaxWidth().padding(horizontal = 12.dp))
+            AppSnackbarHost(Modifier.fillMaxWidth().padding(horizontal = Spacing.default))
         }
     }
 }
@@ -309,6 +349,12 @@ fun ZoomableBox(modifier: Modifier = Modifier, content: @Composable BoxScope.() 
 val AppTopBarHeight = 64.dp
 
 @Composable
+fun TextStyle.inShape(grow: Float = 1f): TextStyle =
+    with(LocalDensity.current) {
+        copy(fontSize = (fontSize.value * grow).dp.toSp(), lineHeight = (lineHeight.value * grow).dp.toSp())
+    }
+
+@Composable
 fun RoundBackButton(onBack: () -> Unit) {
     IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.action_back))
@@ -326,11 +372,11 @@ fun AppTopBar(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(app.etsprivate.ui.pageColor)
+            .background(pageColor)
 
             .requiredHeight(AppTopBarHeight)
 
-            .padding(start = 4.dp, end = Spacing.half),
+            .padding(start = Spacing.quarter, end = Spacing.half),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         when {
@@ -357,13 +403,13 @@ fun AppTopBar(
 
 @Composable
 fun PreparingOverlay(text: String) {
-    androidx.compose.ui.window.Dialog(onDismissRequest = {}) {
+    Dialog(onDismissRequest = {}) {
         Surface(shape = AppShapes.large, tonalElevation = 6.dp) {
             Row(
                 modifier = Modifier.padding(Spacing.double),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                LoadingSpinner()
                 Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = Spacing.default))
             }
         }
@@ -375,45 +421,20 @@ fun CopyableValue(
     value: String,
     modifier: Modifier = Modifier,
     label: String = value,
-    style: androidx.compose.ui.text.TextStyle? = null,
+    style: TextStyle? = null,
     color: Color = Color.Unspecified,
 ) {
-    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    val clipboard = LocalClipboardManager.current
     Text(
         value,
         style = style ?: MaterialTheme.typography.bodyMedium,
         color = color,
         modifier = modifier
             .clip(AppShapes.small)
-            .clickable { clipboard.setText(androidx.compose.ui.text.AnnotatedString(value)) }
+            .clickable { clipboard.setText(AnnotatedString(value)) }
             .padding(horizontal = Spacing.half, vertical = Spacing.quarter),
     )
 }
-
-@Deprecated("Kept for modules compiled before followsKeyboard", level = DeprecationLevel.HIDDEN)
-@Composable
-fun AppBottomSheet(
-    title: String,
-    onDismissRequest: () -> Unit,
-    confirmLabel: String? = null,
-    onConfirm: (() -> Unit)? = null,
-    dismissLabel: String? = null,
-    dismissible: Boolean = true,
-    titleAction: (@Composable () -> Unit)? = null,
-    confirmEnabled: Boolean = true,
-    content: @Composable ColumnScope.(close: (() -> Unit) -> Unit) -> Unit,
-) = AppBottomSheet(
-    title = title,
-    onDismissRequest = onDismissRequest,
-    confirmLabel = confirmLabel,
-    onConfirm = onConfirm,
-    dismissLabel = dismissLabel,
-    dismissible = dismissible,
-    titleAction = titleAction,
-    confirmEnabled = confirmEnabled,
-    followsKeyboard = true,
-    content = content,
-)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -434,7 +455,7 @@ fun AppBottomSheet(
 
     content: @Composable ColumnScope.(close: (() -> Unit) -> Unit) -> Unit,
 ) {
-    val keyboard = androidx.compose.runtime.rememberUpdatedState(androidx.compose.ui.platform.LocalSoftwareKeyboardController.current)
+    val keyboard = rememberUpdatedState(LocalSoftwareKeyboardController.current)
     val sheetState = rememberModalBottomSheetState(
         skipPartiallyExpanded = true,
         confirmValueChange = { target ->
@@ -455,9 +476,9 @@ fun AppBottomSheet(
         onDismissRequest = onDismissRequest,
         sheetState = sheetState,
         contentWindowInsets = {
-            if (followsKeyboard) androidx.compose.material3.BottomSheetDefaults.windowInsets
-            else androidx.compose.foundation.layout.WindowInsets.systemBars
-                .only(androidx.compose.foundation.layout.WindowInsetsSides.Vertical)
+            if (followsKeyboard) BottomSheetDefaults.windowInsets
+            else WindowInsets.systemBars
+                .only(WindowInsetsSides.Vertical)
         },
     ) {
         RespectHaptics {
@@ -522,7 +543,7 @@ fun ConfirmDialog(
     dismissLabel: String? = null,
     content: @Composable ColumnScope.() -> Unit = {},
 ) {
-    androidx.compose.material3.AlertDialog(
+    AlertDialog(
         onDismissRequest = onDismissRequest,
         title = { Text(title) },
         text = {
@@ -562,7 +583,7 @@ fun ImageSlot(
     }
 }
 
-fun Modifier.bleed(horizontal: androidx.compose.ui.unit.Dp): Modifier = this.then(
+fun Modifier.bleed(horizontal: Dp): Modifier = this.then(
     Modifier.layout { measurable, constraints ->
         val extra = horizontal.roundToPx()
         val wide = constraints.copy(

@@ -1,14 +1,14 @@
 package app.etsprivate.ets
 
-import app.etsprivate.platform.PlatformContext as Context
-
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import app.etsprivate.platform.PlatformContext as Context
 import app.etsprivate.res.R
+import app.etsprivate.res.StringKey
 import app.etsprivate.settings.Settings
 
-enum class EtsSection(val id: String, val labelRes: app.etsprivate.res.StringKey) {
+enum class EtsSection(val id: String, val labelRes: StringKey) {
     PROFILE("profile", R.string.ets_profile),
     PROGRESS("progress", R.string.ets_section_progress),
     SCHEDULE("schedule", R.string.ets_schedule),

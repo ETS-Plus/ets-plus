@@ -1,5 +1,7 @@
 package app.etsprivate.json
 
+import kotlin.math.abs
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray as KArray
 import kotlinx.serialization.json.JsonElement
@@ -127,7 +129,7 @@ class JSONTokener(private val json: String) {
     }
 }
 
-@OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+@OptIn(ExperimentalSerializationApi::class)
 private fun pretty(e: JsonElement, indent: Int): String =
     Json { prettyPrint = true; prettyPrintIndent = " ".repeat(indent) }.encodeToString(JsonElement.serializer(), e)
 
@@ -161,7 +163,7 @@ private fun toElement(v: Any?): JsonElement = when (v) {
     is String -> JsonPrimitive(v)
     is Boolean -> JsonPrimitive(v)
     is Long -> JsonPrimitive(v)
-    is Double -> if (v.isNaN() || v.isInfinite()) JsonNull else if (v == v.toLong().toDouble() && kotlin.math.abs(v) < 1e15) JsonPrimitive(v.toLong()) else JsonPrimitive(v)
+    is Double -> if (v.isNaN() || v.isInfinite()) JsonNull else if (v == v.toLong().toDouble() && abs(v) < 1e15) JsonPrimitive(v.toLong()) else JsonPrimitive(v)
     is Number -> JsonPrimitive(v)
     else -> JsonPrimitive(v.toString())
 }

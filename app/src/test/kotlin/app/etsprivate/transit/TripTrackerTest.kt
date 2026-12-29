@@ -7,6 +7,10 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.cos
+import app.etsprivate.transport.LatLng
+import app.etsprivate.transport.Milestone
+import app.etsprivate.transport.decodePolyline
+import app.etsprivate.transport.TripStop
 
 private const val LAT = 45.5
 private const val LNG = -73.57

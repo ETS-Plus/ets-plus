@@ -1,9 +1,11 @@
 package app.etsprivate.ios
 
+import app.etsprivate.auth.TokenStore
+import app.etsprivate.cache.TextCache
+import app.etsprivate.cache.MemoryCache
 import app.etsprivate.demo.DemoAnswersData
 import app.etsprivate.demo.DemoState
 import app.etsprivate.platform.PlatformContext
-import app.etsprivate.platform.edit
 import app.etsprivate.platform.prefs
 
 object IosDemo {
@@ -20,22 +22,20 @@ object IosDemo {
 
     private fun start(context: PlatformContext) {
         val shares = context.prefs("schedule_shares")
-        context.prefs(PREFS).edit()
-            .putBoolean(KEY_ON, true)
-            .putString(KEY_SHARES_BEFORE, shares.getString("people", null))
-            .apply()
-        shares.edit().putString("people", DemoAnswersData.classmates()).apply()
+        context.prefs(PREFS).putBoolean(KEY_ON, true)
+        context.prefs(PREFS).putString(KEY_SHARES_BEFORE, shares.getString("people", null))
+        shares.putString("people", DemoAnswersData.classmates())
         DemoState.answers = DemoAnswersData
-        app.etsprivate.auth.TokenStore.changed()
+        TokenStore.changed()
     }
 
     private fun stop(context: PlatformContext) {
         if (DemoState.answers == null) return
         DemoState.answers = null
         val before = context.prefs(PREFS).getString(KEY_SHARES_BEFORE, null)
-        context.prefs("schedule_shares").edit().putString("people", before ?: "[]").apply()
-        context.prefs(PREFS).edit().clear().apply()
-        app.etsprivate.cache.MemoryCache.clear()
-        app.etsprivate.cache.DiskCache.clear(context)
+        context.prefs("schedule_shares").putString("people", before ?: "[]")
+        context.prefs(PREFS).clear()
+        MemoryCache.clear()
+        TextCache.clear()
     }
 }

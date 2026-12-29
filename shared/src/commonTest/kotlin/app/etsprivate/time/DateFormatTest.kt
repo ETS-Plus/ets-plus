@@ -37,8 +37,6 @@ class DateFormatTest {
     @Test
     fun parsing() {
         assertEquals(LocalDate(2026, 10, 5), parseIsoDate("2026-10-05"))
-        assertEquals(t, parseIsoDateTime("2026-10-05T13:30:07"))
-        assertEquals(LocalDateTime(2026, 10, 5, 13, 30), parseIsoDateTime("2026-10-05 13:30"))
         assertNull(parseIsoDate("nope"))
     }
 }

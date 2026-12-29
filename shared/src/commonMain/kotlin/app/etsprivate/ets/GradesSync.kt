@@ -1,16 +1,17 @@
 package app.etsprivate.ets
 
-import app.etsprivate.platform.PlatformContext as Context
-import app.etsprivate.platform.prefs
-import app.etsprivate.platform.edit
-import kotlinx.coroutines.IO
-
 import app.etsprivate.auth.MicrosoftOAuth
 import app.etsprivate.auth.OAuthException
 import app.etsprivate.auth.TokenStore
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import app.etsprivate.json.JSONObject
+import app.etsprivate.platform.PlatformContext as Context
+import app.etsprivate.platform.prefs
+import app.etsprivate.time.nowMillis
+import kotlin.concurrent.Volatile
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.withContext
 
 interface GradesNotifier {
     fun show(context: Context, courseAcronyms: List<String>, evaluationTitle: String?)
@@ -23,14 +24,18 @@ object GradesSync {
     private const val KEY_LAST_SYNC = "last_sync"
     private const val ACCOUNT = "ets"
 
+    const val UNREAD = "__unread"
+
     fun lastSync(context: Context): Long =
         context.prefs(PREFS).getLong(KEY_LAST_SYNC, 0L)
 
     suspend fun syncOnce(context: Context): Boolean = withContext(Dispatchers.IO) {
         val tokens = TokenStore.load(context, ACCOUNT) ?: return@withContext true
 
+        val store = context.prefs(PREFS)
+        val previous = readSnapshot(store.getString(KEY_SNAPSHOT, null))
         val marks = try {
-            collectMarks(tokens.accessToken)
+            collectMarks(context, tokens.accessToken, previous)
         } catch (e: SignetsAuthException) {
             val refresh = tokens.refreshToken ?: return@withContext true
             val refreshed = try {
@@ -40,24 +45,20 @@ object GradesSync {
             }
             TokenStore.save(context, ACCOUNT, refreshed)
             try {
-                collectMarks(refreshed.accessToken)
+                collectMarks(context, refreshed.accessToken, previous)
             } catch (retryError: Exception) {
-                null
+                return@withContext false
             }
         } catch (e: Exception) {
-            null
-        } ?: return@withContext false
+            return@withContext false
+        } ?: return@withContext true
 
-        if (marks.isEmpty()) return@withContext true
-
-        val store = context.prefs(PREFS)
-        store.edit().putLong(KEY_LAST_SYNC, app.etsprivate.time.nowMillis()).apply()
-        val previous = readSnapshot(store.getString(KEY_SNAPSHOT, null))
-        store.edit().putString(KEY_SNAPSHOT, writeSnapshot(marks)).apply()
+        store.putLong(KEY_LAST_SYNC, nowMillis())
+        store.putString(KEY_SNAPSHOT, writeSnapshot(marks))
 
         if (previous == null) return@withContext true
 
-        val fresh = marks.filter { (key, value) -> previous[key] != value }
+        val fresh = newMarks(previous, marks)
         if (fresh.isNotEmpty()) {
             notifyNewGrades(
                 context,
@@ -70,17 +71,49 @@ object GradesSync {
         true
     }
 
-    private suspend fun collectMarks(accessToken: String): Map<String, String> {
+    private suspend fun collectMarks(context: Context, accessToken: String, previous: Map<String, String>?): Map<String, String>? {
         val api = SignetsApi(accessToken)
         val sessions = api.getSessions()
         val courses = api.getCourses()
-        val current = currentSessionOf(sessions) ?: return emptyMap()
+        val current = marksSessionOf(sessions) ?: return null
 
-        val active = courses.filter { it.session == current.shortName }
+        val active = courses.filter { it.session == current.shortName }.ifEmpty { return null }
 
+        val failed = mutableListOf<String>()
+        val marks = marksSnapshot(
+            previous.orEmpty(),
+            active.map { course ->
+                course to try {
+                    api.getCourseSummary(course.session, course.acronym, course.group)?.also { keepSummary(context, course, it) }
+                } catch (e: Exception) {
+                    if (e is SignetsAuthException || e is CancellationException) throw e
+                    failed += course.acronym
+                    null
+                }
+            },
+        )
+        return markUnread(marks, active.map { it.acronym }, failed, first = previous == null)
+    }
+
+    fun markUnread(marks: Map<String, String>, asked: List<String>, failed: List<String>, first: Boolean): Map<String, String> =
+        marks - (asked - failed.toSet()).map { "$it|$UNREAD" }.toSet() +
+            (if (first) failed.map { "$it|$UNREAD" to "" } else emptyList())
+
+    fun newMarks(previous: Map<String, String>, marks: Map<String, String>): Map<String, String> = marks.filter { (key, value) ->
+        val unread = "${key.substringBefore('|')}|$UNREAD"
+
+        val before = previous[key]
+        val same = before == value || (before?.endsWith("/0.0") == true && before.substringBefore('/') == value.substringBefore('/'))
+        !same && key != unread && (unread !in previous || unread in marks)
+    }
+
+    fun marksSnapshot(
+        previous: Map<String, String>,
+        answers: List<Pair<SignetsCourse, SignetsCourseSummary?>>,
+    ): Map<String, String> {
         val marks = LinkedHashMap<String, String>()
-        for (course in active) {
-            val summary = runCatching { api.getCourseSummary(course.session, course.acronym, course.group) }.getOrNull()
+        for ((course, summary) in answers) {
+            if (summary == null) marks += previous.filterKeys { it.substringBefore('|') == course.acronym }
             summary?.evaluations.orEmpty()
 
                 .filter { it.mark != null }
@@ -92,7 +125,7 @@ object GradesSync {
         return marks
     }
 
-    @kotlin.concurrent.Volatile
+    @Volatile
     var notifier: GradesNotifier? = null
 
     fun clearNotification(context: Context) {

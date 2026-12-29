@@ -1,80 +1,105 @@
 package app.etsprivate.ets
 
-import app.etsprivate.ui.platform.platformContext
-
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.border
-import androidx.compose.material.icons.outlined.ChevronRight
-import androidx.compose.material.icons.outlined.ChevronLeft
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.background
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.Column
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.automirrored.outlined.ArrowForward
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.ChevronLeft
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TimePickerDialog
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import app.etsprivate.res.stringResource
-import app.etsprivate.res.R
-import app.etsprivate.ui.AppBottomSheet
-import app.etsprivate.ui.ConfirmDialog
-import app.etsprivate.ui.theme.Spacing
-import app.etsprivate.compat.SimpleDateFormat
+import androidx.compose.ui.window.Dialog
+import app.etsprivate.cache.TextCache
+import app.etsprivate.cache.MemoryCache
 import app.etsprivate.compat.Calendar
 import app.etsprivate.compat.Locale
-import app.etsprivate.compat.TimeZone
+import app.etsprivate.compat.time.DateTimeFormatter
+import app.etsprivate.compat.time.TextStyle
+import app.etsprivate.compat.time.WeekFields
+import app.etsprivate.compat.time.YearMonth
+import app.etsprivate.json.JSONArray
+import app.etsprivate.platform.PlatformContext
+import app.etsprivate.res.R
+import app.etsprivate.res.stringResource
+import app.etsprivate.ui.Clock
+import app.etsprivate.ui.ConfirmDialog
+import app.etsprivate.ui.ExpressiveSwitch
+import app.etsprivate.ui.FullScreenDialog
+import app.etsprivate.ui.GroupGap
+import app.etsprivate.ui.dayLabel
+import app.etsprivate.ui.groupColor
+import app.etsprivate.ui.groupShape
+import app.etsprivate.ui.pageColor
+import app.etsprivate.ui.platform.platformContext
+import app.etsprivate.ui.theme.AppShapes
+import app.etsprivate.ui.theme.Spacing
+import kotlinx.datetime.LocalDate
 
 @Composable
 private fun FormCard(
-    shape: androidx.compose.ui.graphics.Shape,
+    shape: Shape,
     onClick: (() -> Unit)?,
-    content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
+    content: @Composable RowScope.() -> Unit,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().clip(shape).background(app.etsprivate.ui.groupColor)
+        modifier = Modifier.fillMaxWidth().clip(shape).background(groupColor)
             .then(if (onClick == null) Modifier else Modifier.clickable(onClick = onClick))
-            .heightIn(min = 64.dp).padding(horizontal = 20.dp, vertical = 12.dp),
+            .heightIn(min = 64.dp).padding(horizontal = 20.dp, vertical = Spacing.default),
         verticalAlignment = Alignment.CenterVertically,
         content = content,
     )
@@ -82,8 +107,8 @@ private fun FormCard(
 
 @Composable
 private fun TimePill(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    androidx.compose.foundation.layout.Box(
-        modifier = modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
+    Box(
+        modifier = modifier.clip(CircleShape)
             .background(MaterialTheme.colorScheme.secondaryContainer)
             .clickable(onClick = onClick).padding(vertical = 14.dp),
         contentAlignment = Alignment.Center,
@@ -96,24 +121,37 @@ private fun lengthLabel(minutes: Int): String =
     if (minutes < 60) "$minutes min" else if (minutes % 60 == 0) "${minutes / 60} h" else "${minutes / 60} h ${minutes % 60}"
 
 @Composable
-fun CalendarDateSheet(
-    title: String,
-    initialIso: String,
+fun ExtraDateSheet(existing: GradeDates.Extra?, hour: HeldHour? = null, onDone: () -> Unit) {
+    val context = platformContext()
+    var removing by remember { mutableStateOf(false) }
+    FullScreenDialog(onDismissRequest = onDone) {
+        DateForm(
+            title = stringResource(if (existing == null) R.string.calendar_new_date else R.string.grades_date_title),
+            initialIso = existing?.date ?: hour?.iso.orEmpty(),
+            initialName = existing?.title.orEmpty(),
+            initialTime = existing?.time ?: hour?.start,
+            initialEnd = existing?.end ?: hour?.end,
+            allDayAtFirst = (if (existing != null) existing.time else hour?.start).isNullOrBlank(),
+            onDismiss = onDone,
+            onSave = { iso, name, time, end ->
+                GradeDates.saveExtra(context, GradeDates.Extra(existing?.id ?: GradeDates.newId(), name, iso, time, end))
+                onDone()
+            },
+            onRemove = if (existing == null) null else ({ removing = true }),
+        )
+    }
+    if (removing && existing != null) {
+        RemoveDateSheet(
+            title = stringResource(R.string.grades_remove_date),
+            message = stringResource(R.string.grades_remove_date_message),
 
-    initialName: String? = null,
-
-    withTime: Boolean = false,
-    initialTime: String? = null,
-    initialEnd: String? = null,
-
-    allDayAtFirst: Boolean = false,
-    onDismiss: () -> Unit,
-    onSave: (iso: String, name: String, time: String?, end: String?) -> Unit,
-    removeLabel: String? = null,
-    onRemove: (() -> Unit)? = null,
-) {
-    app.etsprivate.ui.FullScreenDialog(onDismissRequest = onDismiss) {
-        DateForm(title, initialIso, initialName, withTime, initialTime, initialEnd, allDayAtFirst, onDismiss, onSave, removeLabel, onRemove)
+            confirmLabel = stringResource(R.string.action_remove),
+            onDismiss = { removing = false },
+            onConfirm = {
+                GradeDates.removeExtra(context, existing.id)
+                onDone()
+            },
+        )
     }
 }
 
@@ -122,21 +160,17 @@ fun CalendarDateSheet(
 fun DateForm(
     title: String,
     initialIso: String,
-
-    initialName: String? = null,
-
-    withTime: Boolean = false,
+    initialName: String = "",
     initialTime: String? = null,
     initialEnd: String? = null,
 
     allDayAtFirst: Boolean = false,
     onDismiss: () -> Unit,
     onSave: (iso: String, name: String, time: String?, end: String?) -> Unit,
-    removeLabel: String? = null,
     onRemove: (() -> Unit)? = null,
 ) {
-    var name by remember { mutableStateOf(initialName.orEmpty()) }
-    var dateMillis by remember { mutableLongStateOf(localMidnightFromIso(initialIso)) }
+    var name by remember { mutableStateOf(initialName) }
+    var day by remember { mutableStateOf(initialIso.takeIf { isIsoDate(it) } ?: isoToday()) }
     val startOf = minutesOf(initialTime.orEmpty()) ?: (8 * 60)
     var startMin by remember { mutableIntStateOf(startOf) }
     var endMin by remember { mutableIntStateOf(minutesOf(initialEnd.orEmpty()) ?: (startOf + 60).coerceAtMost(24 * 60)) }
@@ -145,107 +179,98 @@ fun DateForm(
     var pickingStart by remember { mutableStateOf(false) }
     var pickingEnd by remember { mutableStateOf(false) }
     val context = platformContext()
-    val canSave = initialName == null || name.isNotBlank()
 
-    androidx.compose.material3.Surface(modifier = Modifier.fillMaxSize(), color = app.etsprivate.ui.pageColor) {
+    Surface(modifier = Modifier.fillMaxSize(), color = pageColor) {
         Column(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+                modifier = Modifier.fillMaxWidth().padding(start = Spacing.quarter, end = Spacing.oneHalf, top = Spacing.half, bottom = Spacing.half),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                androidx.compose.material3.IconButton(onClick = onDismiss) {
+                IconButton(onClick = onDismiss) {
                     Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.action_cancel))
                 }
                 Text(
                     title,
                     style = MaterialTheme.typography.headlineSmall,
-                    modifier = Modifier.weight(1f).padding(start = 8.dp),
+                    modifier = Modifier.weight(1f).padding(start = Spacing.half),
                 )
-                androidx.compose.material3.Button(
-                    enabled = canSave,
+                Button(
+                    enabled = name.isNotBlank(),
                     onClick = {
-                        if (withTime && !allDay) {
-                            onSave(isoFromLocal(dateMillis), name.trim(), clockText(startMin), clockText(endMin))
-                        } else {
-                            onSave(isoFromLocal(dateMillis), name.trim(), null, null)
-                        }
+                        onSave(day, name.trim(), if (allDay) null else clockText(startMin), if (allDay) null else clockText(endMin))
                     },
                 ) { Text(stringResource(R.string.action_save)) }
             }
             Column(
-                modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(app.etsprivate.ui.GroupGap),
+                modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Spacing.oneHalf, vertical = Spacing.half),
+                verticalArrangement = Arrangement.spacedBy(GroupGap),
             ) {
-                if (initialName != null) {
-                    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
-                    androidx.compose.runtime.LaunchedEffect(Unit) { if (name.isEmpty()) focus.requestFocus() }
-                    androidx.compose.foundation.text.BasicTextField(
-                        value = name,
-                        onValueChange = { name = it },
-                        singleLine = true,
-                        textStyle = MaterialTheme.typography.headlineSmall.copy(color = MaterialTheme.colorScheme.onSurface),
-                        cursorBrush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary),
-                        decorationBox = { field ->
-                            androidx.compose.foundation.layout.Box {
-                                if (name.isEmpty()) {
-                                    Text(
-                                        stringResource(R.string.calendar_add_title),
-                                        style = MaterialTheme.typography.headlineSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                                field()
+                val focus = remember { FocusRequester() }
+                LaunchedEffect(Unit) { if (name.isEmpty()) focus.requestFocus() }
+                BasicTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.headlineSmall.copy(color = MaterialTheme.colorScheme.onSurface),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    decorationBox = { field ->
+                        Box {
+                            if (name.isEmpty()) {
+                                Text(
+                                    stringResource(R.string.calendar_add_title),
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(24.dp))
-                            .background(app.etsprivate.ui.groupColor)
-                            .padding(horizontal = 20.dp, vertical = 24.dp)
-                            .focusRequester(focus),
-                    )
-                    androidx.compose.foundation.layout.Spacer(Modifier.height(16.dp))
-                }
+                            field()
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                        .clip(AppShapes.card)
+                        .background(groupColor)
+                        .padding(horizontal = 20.dp, vertical = Spacing.double)
+                        .focusRequester(focus),
+                )
+                Spacer(Modifier.height(16.dp))
 
-                val rows = if (withTime && !allDay) 4 else if (withTime) 2 else 1
+                val rows = if (allDay) 2 else 4
                 var row = 0
-                if (withTime) {
-                    FormCard(app.etsprivate.ui.groupShape(row++, rows), onClick = { allDay = !allDay }) {
-                        Icon(Icons.Outlined.Schedule, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(
-                            stringResource(R.string.calendar_all_day),
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.weight(1f).padding(start = 16.dp),
-                        )
-                        app.etsprivate.ui.ExpressiveSwitch(checked = allDay, onChange = { allDay = it })
-                    }
+                FormCard(groupShape(row++, rows), onClick = { allDay = !allDay }) {
+                    Icon(Icons.Outlined.Schedule, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        stringResource(R.string.calendar_all_day),
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.weight(1f).padding(start = Spacing.oneHalf),
+                    )
+                    ExpressiveSwitch(checked = allDay, onChange = { allDay = it })
                 }
-                FormCard(app.etsprivate.ui.groupShape(row++, rows), onClick = { pickingDate = true }) {
+                FormCard(groupShape(row++, rows), onClick = { pickingDate = true }) {
                     Icon(Icons.Outlined.CalendarMonth, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(
-                        dayLabel(dateMillis),
+                        dayLabel(LocalDate.parse(day), "EEEE d MMMM"),
                         style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.weight(1f).padding(start = 16.dp),
+                        modifier = Modifier.weight(1f).padding(start = Spacing.oneHalf),
                     )
                 }
-                if (withTime && !allDay) {
-                    FormCard(app.etsprivate.ui.groupShape(row++, rows), onClick = null) {
-                        TimePill(app.etsprivate.ui.Clock.minutes(context, startMin), Modifier.weight(1f)) { pickingStart = true }
+                if (!allDay) {
+                    FormCard(groupShape(row++, rows), onClick = null) {
+                        TimePill(Clock.minutes(context, startMin), Modifier.weight(1f)) { pickingStart = true }
                         Icon(
                             Icons.AutoMirrored.Outlined.ArrowForward,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 12.dp),
+                            modifier = Modifier.padding(horizontal = Spacing.default),
                         )
-                        TimePill(app.etsprivate.ui.Clock.minutes(context, endMin), Modifier.weight(1f)) { pickingEnd = true }
+                        TimePill(Clock.minutes(context, endMin), Modifier.weight(1f)) { pickingEnd = true }
                     }
-                    FormCard(app.etsprivate.ui.groupShape(row++, rows), onClick = null) {
+                    FormCard(groupShape(row++, rows), onClick = null) {
                         Row(
                             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.half),
                         ) {
                             listOf(30, 60, 90, 120, 180).forEach { length ->
-                                androidx.compose.material3.FilterChip(
-                                    shape = androidx.compose.foundation.shape.CircleShape,
+                                FilterChip(
+                                    shape = CircleShape,
                                     selected = endMin - startMin == length,
                                     onClick = { endMin = (startMin + length).coerceAtMost(24 * 60) },
                                     label = { Text(lengthLabel(length)) },
@@ -255,15 +280,15 @@ fun DateForm(
                     }
                 }
 
-                if (removeLabel != null && onRemove != null) {
-                    androidx.compose.foundation.layout.Spacer(Modifier.height(16.dp))
-                    FormCard(app.etsprivate.ui.groupShape(0, 1), onClick = onRemove) {
+                if (onRemove != null) {
+                    Spacer(Modifier.height(16.dp))
+                    FormCard(groupShape(0, 1), onClick = onRemove) {
                         Icon(Icons.Outlined.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
                         Text(
-                            removeLabel,
+                            stringResource(R.string.grades_remove_date),
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.padding(start = 16.dp),
+                            modifier = Modifier.padding(start = Spacing.oneHalf),
                         )
                     }
                 }
@@ -273,11 +298,11 @@ fun DateForm(
 
     if (pickingDate) {
         ClassDatePickerDialog(
-            initialIso = isoFromLocal(dateMillis),
+            initialIso = day,
             acronym = null,
             onDismiss = { pickingDate = false },
             onPick = { iso ->
-                dateMillis = localMidnightFromIso(iso)
+                day = iso
                 pickingDate = false
             },
         )
@@ -327,15 +352,15 @@ fun GradeDateDialog(
     )
 }
 
-private fun classDays(context: app.etsprivate.platform.PlatformContext, acronym: String?): Map<String, List<androidx.compose.ui.graphics.Color>> {
-    val data = app.etsprivate.cache.MemoryCache.get<EtsData>("ets/home")
-        ?: app.etsprivate.cache.DiskCache.read(context, "ets/home")?.let { runCatching { decodeEtsData(it) }.getOrNull() }
+private fun classDays(context: PlatformContext, acronym: String?): Map<String, List<Color>> {
+    val data = MemoryCache.get<EtsData>("ets/home")
+        ?: TextCache.read("ets/home")?.let { runCatching { decodeEtsData(it) }.getOrNull() }
         ?: return emptyMap()
     val session = data.currentSession ?: return emptyMap()
     val key = sessionActivitiesKey(session)
-    val all = app.etsprivate.cache.MemoryCache.get<List<SignetsActivityOccurrence>>(key)
-        ?: app.etsprivate.cache.DiskCache.read(context, key)?.let { json ->
-            runCatching { app.etsprivate.json.JSONArray(json).let { a -> (0 until a.length()).map { activityFromJson(a.getJSONObject(it)) } } }.getOrNull()
+    val all = MemoryCache.get<List<SignetsActivityOccurrence>>(key)
+        ?: TextCache.read(key)?.let { json ->
+            runCatching { JSONArray(json).let { a -> (0 until a.length()).map { activityFromJson(a.getJSONObject(it)) } } }.getOrNull()
         }
         ?: return emptyMap()
     return all.asSequence()
@@ -355,51 +380,51 @@ private fun ClassDatePickerDialog(
     onRemove: (() -> Unit)? = null,
 ) {
     val context = platformContext()
-    val locale = app.etsprivate.compat.Locale.getDefault()
+    val locale = Locale.getDefault()
     val initial = remember(initialIso) { runCatching { app.etsprivate.compat.time.LocalDate.parse(initialIso.take(10)) }.getOrDefault(app.etsprivate.compat.time.LocalDate.now()) }
     var selected by remember { mutableStateOf(initial) }
-    var month by remember { mutableStateOf(app.etsprivate.compat.time.YearMonth.from(initial)) }
+    var month by remember { mutableStateOf(YearMonth.from(initial)) }
 
     val days = remember(acronym) { if (acronym == null) emptyMap() else classDays(context, acronym) }
     val today = remember { app.etsprivate.compat.time.LocalDate.now() }
-    val firstDay = remember(locale) { app.etsprivate.compat.time.WeekFields.of(locale).firstDayOfWeek }
-    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
-        androidx.compose.material3.Surface(
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
+    val firstDay = remember(locale) { WeekFields.of(locale).firstDayOfWeek }
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = AppShapes.dialog,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
-            Column(modifier = Modifier.padding(top = 20.dp, bottom = 12.dp)) {
+            Column(modifier = Modifier.padding(top = 20.dp, bottom = Spacing.default)) {
                 Text(
-                    selected.format(app.etsprivate.compat.time.DateTimeFormatter.ofPattern("EEE d MMM", locale)).replaceFirstChar { it.titlecase() },
+                    selected.format(DateTimeFormatter.ofPattern("EEE d MMM", locale)).replaceFirstChar { it.titlecase() },
                     style = MaterialTheme.typography.headlineMedium,
-                    modifier = Modifier.padding(horizontal = 24.dp),
+                    modifier = Modifier.padding(horizontal = Spacing.double),
                 )
-                androidx.compose.material3.HorizontalDivider(modifier = Modifier.padding(top = 12.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                HorizontalDivider(modifier = Modifier.padding(top = Spacing.default), color = MaterialTheme.colorScheme.outlineVariant)
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, top = 4.dp),
+                    modifier = Modifier.fillMaxWidth().padding(start = Spacing.double, end = Spacing.default, top = Spacing.quarter),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        month.format(app.etsprivate.compat.time.DateTimeFormatter.ofPattern("MMMM yyyy", locale)).replaceFirstChar { it.titlecase() },
+                        month.format(DateTimeFormatter.ofPattern("MMMM yyyy", locale)).replaceFirstChar { it.titlecase() },
                         style = MaterialTheme.typography.titleSmall,
                         modifier = Modifier.weight(1f),
                     )
-                    androidx.compose.material3.IconButton(onClick = { month = month.minusMonths(1) }) {
+                    IconButton(onClick = { month = month.minusMonths(1) }) {
                         Icon(Icons.Outlined.ChevronLeft, contentDescription = stringResource(R.string.action_previous))
                     }
-                    androidx.compose.material3.IconButton(onClick = { month = month.plusMonths(1) }) {
+                    IconButton(onClick = { month = month.plusMonths(1) }) {
                         Icon(Icons.Outlined.ChevronRight, contentDescription = stringResource(R.string.action_next))
                     }
                 }
-                Column(modifier = Modifier.padding(horizontal = 12.dp)) {
+                Column(modifier = Modifier.padding(horizontal = Spacing.default)) {
                     Row(modifier = Modifier.fillMaxWidth()) {
                         (0 until 7).forEach { i ->
                             val dow = firstDay.plus(i.toLong())
                             Text(
-                                dow.getDisplayName(app.etsprivate.compat.time.TextStyle.NARROW, locale),
+                                dow.getDisplayName(TextStyle.NARROW, locale),
                                 style = MaterialTheme.typography.bodySmall,
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                modifier = Modifier.weight(1f).padding(vertical = 8.dp),
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.weight(1f).padding(vertical = Spacing.half),
                             )
                         }
                     }
@@ -416,11 +441,11 @@ private fun ClassDatePickerDialog(
                                         val isSelected = day == selected
                                         val dots = days[day.toString()].orEmpty()
                                         Box(
-                                            modifier = Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape)
-                                                .background(if (isSelected) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent)
+                                            modifier = Modifier.size(40.dp).clip(CircleShape)
+                                                .background(if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent)
                                                 .then(
                                                     if (day == today && !isSelected) {
-                                                        Modifier.border(1.dp, MaterialTheme.colorScheme.primary, androidx.compose.foundation.shape.CircleShape)
+                                                        Modifier.border(1.dp, MaterialTheme.colorScheme.primary, CircleShape)
                                                     } else Modifier,
                                                 )
                                                 .clickable { selected = day },
@@ -444,7 +469,7 @@ private fun ClassDatePickerDialog(
                                                 ) {
                                                     dots.forEach { colour ->
                                                         Box(
-                                                            modifier = Modifier.size(5.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                                                            modifier = Modifier.size(5.dp).clip(CircleShape)
                                                                 .background(if (isSelected) MaterialTheme.colorScheme.onPrimary else colour),
                                                         )
                                                     }
@@ -459,25 +484,25 @@ private fun ClassDatePickerDialog(
                 }
                 if (days.isNotEmpty()) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
+                        modifier = Modifier.padding(horizontal = Spacing.double, vertical = Spacing.quarter),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(
-                            modifier = Modifier.size(6.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                            modifier = Modifier.size(6.dp).clip(CircleShape)
                                 .background(if (acronym != null) CourseColors.forCourse(acronym) else MaterialTheme.colorScheme.onSurfaceVariant),
                         )
                         Text(
                             if (acronym != null) stringResource(R.string.calendar_days_of_course, acronym) else stringResource(R.string.calendar_days_with_class),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(start = 8.dp),
+                            modifier = Modifier.padding(start = Spacing.half),
                         )
                     }
                 }
-                @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-                androidx.compose.foundation.layout.FlowRow(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                @OptIn(ExperimentalLayoutApi::class)
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.default, vertical = Spacing.quarter),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.half, Alignment.End),
                 ) {
                     if (removeLabel != null && onRemove != null) {
                         TextButton(onClick = onRemove) { Text(removeLabel) }
@@ -496,7 +521,7 @@ private fun ClockDialog(minutes: Int, onDismiss: () -> Unit, onPick: (Int) -> Un
     val state = rememberTimePickerState(
         initialHour = (minutes / 60).coerceIn(0, 23),
         initialMinute = minutes % 60,
-        is24Hour = app.etsprivate.ui.Clock.is24(platformContext()),
+        is24Hour = Clock.is24(platformContext()),
     )
     TimePickerDialog(
         onDismissRequest = onDismiss,
@@ -512,54 +537,6 @@ private fun ClockDialog(minutes: Int, onDismiss: () -> Unit, onPick: (Int) -> Un
     ) {
         TimePicker(state = state)
     }
-}
-
-@Composable
-private fun dayLabel(millis: Long): String {
-    val locale = app.etsprivate.compat.Locale.getDefault()
-    val format = remember(locale) { SimpleDateFormat("EEEE d MMMM", locale) }
-    val day = remember(millis) { Calendar.getInstance().apply { timeInMillis = millis } }
-    val today = Calendar.getInstance()
-    val tomorrow = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, 1) }
-    return when {
-        sameCalendarDay(day, today) -> stringResource(R.string.ets_today)
-        sameCalendarDay(day, tomorrow) -> stringResource(R.string.transit_tomorrow)
-        else -> format.format(day.time)
-    }
-}
-
-private fun sameCalendarDay(a: Calendar, b: Calendar): Boolean =
-    a.get(Calendar.YEAR) == b.get(Calendar.YEAR) && a.get(Calendar.DAY_OF_YEAR) == b.get(Calendar.DAY_OF_YEAR)
-
-private fun localMidnightFromIso(iso: String): Long {
-    if (!isIsoDate(iso)) return Calendar.getInstance().apply {
-        set(Calendar.HOUR_OF_DAY, 0)
-        set(Calendar.MINUTE, 0)
-        set(Calendar.SECOND, 0)
-        set(Calendar.MILLISECOND, 0)
-    }.timeInMillis
-    return Calendar.getInstance().apply {
-        set(iso.take(4).toInt(), iso.substring(5, 7).toInt() - 1, iso.substring(8, 10).toInt(), 0, 0, 0)
-        set(Calendar.MILLISECOND, 0)
-    }.timeInMillis
-}
-
-private fun isoFromLocal(millis: Long): String {
-    val day = Calendar.getInstance().apply { timeInMillis = millis }
-    return app.etsprivate.platform.formatString("%04d-%02d-%02d",
-        Locale.US,
-        day.get(Calendar.YEAR),
-        day.get(Calendar.MONTH) + 1,
-        day.get(Calendar.DAY_OF_MONTH),
-    )
-}
-
-private fun localMidnight(utcMillis: Long): Long {
-    val utc = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply { timeInMillis = utcMillis }
-    return Calendar.getInstance().apply {
-        set(utc.get(Calendar.YEAR), utc.get(Calendar.MONTH), utc.get(Calendar.DAY_OF_MONTH), 0, 0, 0)
-        set(Calendar.MILLISECOND, 0)
-    }.timeInMillis
 }
 
 @Composable

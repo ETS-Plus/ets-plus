@@ -1,16 +1,24 @@
 package app.etsprivate.transit
 
-import kotlinx.coroutines.launch
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.getValue
-import app.etsprivate.R
 import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import app.etsprivate.cache.MemoryCache
+import app.etsprivate.res.R
+import app.etsprivate.res.StringKey
+import app.etsprivate.settings.Settings
+import kotlin.coroutines.resume
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
-import org.json.JSONObject
+import app.etsprivate.json.JSONObject
 import org.maplibre.android.MapLibre
 import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.offline.OfflineManager
@@ -18,11 +26,11 @@ import org.maplibre.android.offline.OfflineRegion
 import org.maplibre.android.offline.OfflineRegionError
 import org.maplibre.android.offline.OfflineRegionStatus
 import org.maplibre.android.offline.OfflineTilePyramidRegionDefinition
-import kotlin.coroutines.resume
+import app.etsprivate.transport.LatLng
 
 data class MapRegion(
     val id: String,
-    val labelRes: Int,
+    val label: StringKey,
     val southWest: LatLng,
     val northEast: LatLng,
 )
@@ -38,19 +46,19 @@ object MapDownload {
     val REGIONS = listOf(
         MapRegion(
             id = "downtown",
-            labelRes = R.string.transit_map_region_downtown,
+            label = R.string.transit_map_region_downtown,
             southWest = LatLng(45.46, -73.61),
             northEast = LatLng(45.55, -73.53),
         ),
         MapRegion(
             id = "island",
-            labelRes = R.string.transit_map_region_island,
+            label = R.string.transit_map_region_island,
             southWest = LatLng(45.40, -73.98),
             northEast = LatLng(45.72, -73.47),
         ),
         MapRegion(
             id = "artm",
-            labelRes = R.string.transit_map_region_artm,
+            label = R.string.transit_map_region_artm,
             southWest = LatLng(45.20, -74.35),
             northEast = LatLng(45.95, -73.05),
         ),
@@ -234,15 +242,15 @@ object MapDownload {
 }
 
 object MapDownloads {
-    var downloading by androidx.compose.runtime.mutableStateOf<String?>(null)
+    var downloading by mutableStateOf<String?>(null)
         private set
-    var percent by androidx.compose.runtime.mutableIntStateOf(0)
-        private set
-
-    var finished by androidx.compose.runtime.mutableIntStateOf(0)
+    var percent by mutableIntStateOf(0)
         private set
 
-    private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main)
+    var finished by mutableIntStateOf(0)
+        private set
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     fun start(context: Context, region: MapRegion, dark: Boolean) {
         if (downloading != null) return
@@ -254,7 +262,7 @@ object MapDownloads {
                 MapDownload.download(appContext, region, dark).collect { progress -> percent = progress.percent }
             } catch (e: Exception) {
             } finally {
-                app.etsprivate.settings.Settings.setMapRegionFetched(appContext, region.id, System.currentTimeMillis())
+                Settings.setMapRegionFetched(appContext, region.id, System.currentTimeMillis())
                 downloading = null
                 finished++
             }

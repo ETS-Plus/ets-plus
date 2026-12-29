@@ -1,6 +1,5 @@
 package app.etsprivate.ui.theme
 
-import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -12,7 +11,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.isSpecified
+import androidx.compose.ui.unit.sp
 import app.etsprivate.settings.AppThemeMode
+import app.etsprivate.ui.Immersive
 
 private val EtsRed = Color(0xFFE4022C)
 private val EtsDarkRed = Color(0xFFBF311A)
@@ -122,7 +123,7 @@ fun EtsPrivateTheme(
 
     val semanticColors = if (isDark) DarkSemanticColors else LightSemanticColors
 
-    SystemBarsAppearance(lightStatusBar = app.etsprivate.ui.Immersive.lightStatusBar ?: !isDark, lightNavigationBar = !isDark)
+    SystemBarsAppearance(lightStatusBar = Immersive.lightStatusBar ?: !isDark, lightNavigationBar = !isDark)
 
     CompositionLocalProvider(LocalSemanticColors provides semanticColors) {
         MaterialTheme(colorScheme = colorScheme, typography = AppTypography, content = content)

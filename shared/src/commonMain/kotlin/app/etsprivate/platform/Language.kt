@@ -1,5 +1,8 @@
 package app.etsprivate.platform
 
+import kotlin.math.abs
+import kotlin.math.roundToLong
+
 fun isFrench(): Boolean = when (appLanguageTag()) {
     "fr" -> true
     "en" -> false
@@ -47,6 +50,12 @@ fun formatString(template: String, vararg args: Any?): String {
         val widthStart = j
         while (j < template.length && template[j].isDigit()) j++
         val width = template.substring(widthStart, j).toIntOrNull() ?: 0
+        var decimals = 6
+        if (j < template.length && template[j] == '.') {
+            val from = ++j
+            while (j < template.length && template[j].isDigit()) j++
+            decimals = template.substring(from, j).toIntOrNull() ?: 0
+        }
         if (j >= template.length) {
             out.append(template, i, j)
             break
@@ -54,12 +63,22 @@ fun formatString(template: String, vararg args: Any?): String {
         val arg = args.getOrNull(index ?: next++)
         val text = when (template[j]) {
             'd' -> (arg as? Number)?.toLong()?.toString() ?: arg.toString()
+            'f' -> (arg as? Number)?.let { fixed(it.toDouble(), decimals, comma = isFrench()) } ?: arg.toString()
             else -> arg.toString()
         }
         out.append(if (zero) text.padStart(width, '0') else text.padStart(width))
         i = j + 1
     }
     return out.toString()
+}
+
+internal fun fixed(value: Double, decimals: Int, comma: Boolean): String {
+    var scale = 1L
+    repeat(decimals) { scale *= 10 }
+    val scaled = (abs(value) * scale).roundToLong()
+    val sign = if (value < 0 && scaled > 0) "-" else ""
+    if (decimals == 0) return "$sign$scaled"
+    return "$sign${scaled / scale}${if (comma) ',' else '.'}${(scaled % scale).toString().padStart(decimals, '0')}"
 }
 
 expect val platformName: String

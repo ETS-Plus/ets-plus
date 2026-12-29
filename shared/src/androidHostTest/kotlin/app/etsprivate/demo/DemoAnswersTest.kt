@@ -9,7 +9,7 @@ class DemoAnswersTest {
         val d = DemoAnswersData
         val session = d.sessions().single()
         assertTrue(d.courses().isNotEmpty())
-        d.profile(); d.programs(); d.schedule()
+        d.profile(); d.programs()
         val activities = d.activities(session.startDate, session.endDate)
         assertTrue(activities.isNotEmpty())
         d.courses().forEach { d.summary(it.acronym) }

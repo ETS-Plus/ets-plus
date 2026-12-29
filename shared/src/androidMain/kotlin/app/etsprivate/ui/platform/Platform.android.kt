@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.core.content.FileProvider
 import app.etsprivate.platform.PlatformContext
 import java.io.File
@@ -25,7 +26,7 @@ actual fun shareText(context: PlatformContext, text: String, subject: String?) {
 
 actual fun shareFile(context: PlatformContext, filename: String, mimeType: String, bytes: ByteArray) {
     val dir = File(context.cacheDir, "shared").apply { mkdirs() }
-    val file = File(dir, filename).apply { writeBytes(bytes) }
+    val file = File(dir, File(filename).name).apply { writeBytes(bytes) }
     val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
     val send = Intent(Intent.ACTION_SEND).setType(mimeType).putExtra(Intent.EXTRA_STREAM, uri)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -39,4 +40,4 @@ actual fun composeMailTo(context: PlatformContext, address: String) {
 }
 
 @Composable
-actual fun windowContext(): PlatformContext = androidx.compose.ui.platform.LocalView.current.context
+actual fun windowContext(): PlatformContext = LocalView.current.context
