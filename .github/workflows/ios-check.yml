@@ -1,0 +1,131 @@
+name: iOS shared module
+
+on:
+  push:
+    branches: [ci]
+
+jobs:
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pick Xcode 26
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          echo "Using $XCODE"
+          sudo xcode-select -s "$XCODE"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ hashFiles('build.gradle.kts') }}
+          restore-keys: konan-${{ runner.os }}-
+
+      - name: Shared tests on the iOS simulator
+        run: bash gradlew --no-daemon --build-cache :shared:iosSimulatorArm64Test
+
+      - name: Generate the Xcode project
+        run: |
+          brew install xcodegen
+          cd iosApp && xcodegen generate
+
+      - name: Build the app for the simulator
+        run: |
+          set -o pipefail
+          cd iosApp
+          xcodebuild -project ETSPlus.xcodeproj -scheme ETSPlus -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tail -n 80
+
+      - name: Launch and photograph
+        if: contains(github.event.head_commit.message, '[shots]')
+        run: |
+          set -x
+          DEVICE=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for k,v in d.items() if "iOS" in k for x in v if x["name"].startswith("iPhone")))')
+          xcrun simctl boot "$DEVICE"
+          xcrun simctl bootstatus "$DEVICE" -b
+          APP=$(find iosApp/build/Build/Products -name "ETSPlus.app" -maxdepth 3 | head -1)
+          ls -la "$APP" | head -40
+          plutil -p "$APP/Info.plist" || echo "no Info.plist"
+          grep -n "INFOPLIST\|PRODUCT_BUNDLE_IDENTIFIER\|GENERATE_INFOPLIST" iosApp/ETSPlus.xcodeproj/project.pbxproj | head -20
+          xcrun simctl install "$DEVICE" "$APP"
+          mkdir -p shots
+          for LANG in fr en; do
+            xcrun simctl terminate "$DEVICE" ca.synocti.etsplus || true
+            xcrun simctl launch --console-pty "$DEVICE" ca.synocti.etsplus -AppleLanguages "($LANG)" > "shots/console-$LANG.txt" 2>&1 &
+            sleep 20
+            xcrun simctl io "$DEVICE" screenshot "shots/launch-$LANG.png"
+          done
+          cp ~/Library/Logs/DiagnosticReports/ETSPlus*.ips shots/ 2>/dev/null || true
+          xcrun simctl spawn "$DEVICE" log show --last 3m --predicate 'process == "ETSPlus"' --style compact > shots/log.txt || true
+          xcrun simctl shutdown "$DEVICE" || true
+          BIG=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next((x["udid"] for k,v in d.items() if "iOS" in k for x in v if "Pro Max" in x["name"]), ""))')
+          if [ -n "$BIG" ]; then
+            xcrun simctl boot "$BIG" || true
+            xcrun simctl bootstatus "$BIG" -b
+            xcrun simctl install "$BIG" "$APP"
+            xcrun simctl location "$BIG" set 45.5152,-73.5610 || true
+            xcrun simctl privacy "$BIG" grant location ca.synocti.etsplus || true
+            xcrun simctl status_bar "$BIG" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 || true
+            mkdir -p shots/store
+            for LANG in fr en; do
+              for TAB in ets schedule mail transit settings; do
+                xcrun simctl terminate "$BIG" ca.synocti.etsplus || true
+                ARGS=(-AppleLanguages "($LANG)" -etsplusDemo YES -etsplusTab "$TAB")
+                xcrun simctl launch --console-pty "$BIG" ca.synocti.etsplus "${ARGS[@]}" > "shots/store/$LANG-$TAB.txt" 2>&1 &
+                for _ in $(seq 60); do grep -q "ca.synocti.etsplus: " "shots/store/$LANG-$TAB.txt" && break; sleep 2; done
+                sleep 12
+                xcrun simctl io "$BIG" screenshot "shots/store/$LANG-$TAB.png"
+              done
+            done
+            cp ~/Library/Logs/DiagnosticReports/ETSPlus*.ips shots/store/ 2>/dev/null || true
+          fi
+
+      - name: Record the walkthrough
+        if: contains(github.event.head_commit.message, '[shots]')
+        run: |
+          set -x
+          TYPE=$(xcrun simctl list devicetypes -j | python3 -c 'import json,sys; t=[x["identifier"] for x in json.load(sys.stdin)["devicetypes"] if x["name"].startswith("iPhone") and x["name"].endswith("Pro")]; print(t[-1])')
+          WALK=$(xcrun simctl create walkthrough "$TYPE")
+          xcrun simctl boot "$WALK"
+          xcrun simctl bootstatus "$WALK" -b
+          xcrun simctl status_bar "$WALK" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 || true
+          xcrun simctl location "$WALK" set 45.5152,-73.5610 || true
+          mkdir -p shots/walkthrough
+          cd iosApp
+          xcodebuild -project ETSPlus.xcodeproj -scheme ETSPlus -configuration Debug \
+            -destination-timeout 240 -destination "id=$WALK" -derivedDataPath build \
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= build-for-testing | tail -n 30
+          xcrun simctl io "$WALK" recordVideo --codec h264 --force ../shots/walkthrough/walkthrough.mp4 &
+          REC=$!
+          sleep 3
+          set +e
+          xcodebuild -project ETSPlus.xcodeproj -scheme ETSPlus -configuration Debug \
+            -destination-timeout 240 -destination "id=$WALK" -derivedDataPath build \
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= test-without-building > ../shots/walkthrough/test.txt 2>&1
+          echo "test exit $?"
+          kill -INT $REC
+          wait $REC
+          tail -n 40 ../shots/walkthrough/test.txt
+          ls -la ../shots/walkthrough
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-screenshots
+          path: shots/
+
+      - name: No crash
+        if: contains(github.event.head_commit.message, '[shots]')
+        run: |
+          if ls ~/Library/Logs/DiagnosticReports/ETSPlus*.ips 2>/dev/null; then exit 1; fi
+          if grep -q "TEST EXECUTE FAILED" shots/walkthrough/test.txt; then exit 1; fi

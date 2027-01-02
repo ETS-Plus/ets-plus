@@ -1,0 +1,8 @@
+"widget_classes" = "Cours du jour";
+"widget_classes_about" = "Les cours qui restent aujourd'hui, ou ceux de demain une fois la journée finie";
+"widget_progress" = "Avancement de la session";
+"widget_progress_about" = "Où en est la session";
+"widget_marks" = "Dernières notes";
+"widget_marks_about" = "Les notes les plus récentes de la session";
+"widget_departures" = "Prochains départs";
+"widget_departures_about" = "Les prochains départs de un trajet favori, à partir de là où vous êtes";
